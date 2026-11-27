@@ -1,13 +1,12 @@
 {
   "manifest_version": 2,
   "name": "CRATOS",
-  "version": "1.9.9",
+  "version": "1.10.0",
   "description": "Captura dados do processo no PJe e automatiza parcialmente a execução de convênios (consultas e registro) para o processo em tela. Quem confirma, assina e envia é sempre você.",
   "browser_specific_settings": {
     "gecko": {
       "id": "cratos@trt18.local",
       "strict_min_version": "140.0",
-      "update_url": "https://raw.githubusercontent.com/Rodrigo-Madalosso-Araujo/CRATOS/main/updates.json",
       "data_collection_permissions": {
         "required": [
           "none"

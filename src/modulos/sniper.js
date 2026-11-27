@@ -45,6 +45,9 @@ function _sniperConfig(cfg) {
   const ligado = (k) => !(c[k] && c[k].ativo === false);
   return {
     fontes,
+    /* 1.10.0 (parecer da STI, A1): o clique em "Iniciar investigação" só é automático
+       por escolha expressa (`{ ativo: true }`). Ausente ou desligado = a pessoa clica. */
+    iniciarAuto: !!(c.iniciarAutomatico && c.iniciarAutomatico.ativo === true),
     processos: ligado("juntarProcessos"),
     grafo: ligado("juntarGrafo"),
     pasta: String(c.pasta || "CRATOS").replace(/[\\:*?"<>|]/g, "").trim() || "CRATOS",
@@ -127,7 +130,8 @@ if (typeof Registro !== "undefined") {
         "<b>Login é seu</b> (SSO do PDPJ, certificado ou gov.br). O CRATOS abre a aba e espera " +
           "o formulário aparecer; aí segue sozinho.",
         "<b>Só investigação.</b> O CRATOS informa o processo, mantém as partes que o SNIPER " +
-          "traz (polo passivo), marca as fontes abaixo e clica em <b>Iniciar investigação</b>. " +
+          "traz (polo passivo), marca as fontes abaixo e para: o clique em <b>Iniciar investigação</b> é seu " +
+          "(ou do CRATOS, se você ligar o início automático abaixo). " +
           "<b>Nunca</b> clica em bloqueio, restrição ou qualquer constrição.",
         "<b>Saem dois PDFs:</b> o <b>relatório</b>, montado com os dados que o SNIPER entregou à " +
           "tela (uma seção por fonte), e a <b>certidão</b>, que diz, fonte por fonte, se houve " +
@@ -155,6 +159,12 @@ if (typeof Registro !== "undefined") {
       rotulo: "Consultar " + f.rotulo,
     };
   }
+  config.iniciarAutomatico = {
+    tipo: "toggle",
+    padrao: { ativo: false },
+    rotulo: "Iniciar a investigação automaticamente (sem parar antes do \"Iniciar investigação\")",
+    nota: "Desligado (padrão): o CRATOS informa o processo, marca as partes e as fontes e para; você confere e clica em Iniciar investigação, e ele lê o resultado sozinho. Ligado: ele clica por você. A investigação fica registrada no SNIPER em seu nome.",
+  };
   config.juntarProcessos = {
     tipo: "toggle",
     padrao: { ativo: true },

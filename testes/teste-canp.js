@@ -56,7 +56,12 @@ function montar(op) {
       onChanged: { addListener: (f) => ouvintes.push(f) } },
     runtime: { sendMessage: async (m) => { msgs.push(m); return { ok: true }; }, onMessage: { addListener() {} }, getURL: (p) => "moz-extension://x/" + p },
   };
-  if (op.sessao) w.sessionStorage.setItem("signo-auth", JSON.stringify({ accessToken: op.sessao }));
+  /* 1.10.0 (parecer da STI, M1): a chave REAL do app (conferida ao vivo em 27/11),
+     com o JWT cru, como o app guarda. `op.local`: só no armazenamento local.
+     `op.outraChave`: um JWT válido em OUTRA chave (que o CRATOS não pode ler). */
+  if (op.sessao) w.sessionStorage.setItem("AUTH_TOKEN", op.sessao);
+  if (op.local) w.localStorage.setItem("AUTH_TOKEN", op.local);
+  if (op.outraChave) w.sessionStorage.setItem("fa1be759-6f20-4abe-9951-ficticio", JSON.stringify({ token: op.outraChave }));
   w.fetch = async (url, init) => {
     const u = String(url);
     pedidos.push({ url: u, headers: (init && init.headers) || {} });
@@ -130,6 +135,23 @@ const pedido = (partes) => ({ "cratos:canp_estado": { ativo: true, fase: "aguard
     vencido.w.dispatchEvent(new vencido.w.CustomEvent("cratos:signo:consultar", { detail: JSON.stringify({ reqId: "r4", doc: "52998224725", inicio: PER.inicio, fim: PER.fim }) }));
     await ate(() => r3, 2000);
     checar(r2 && r2.ok && r2.total === 0 && r3 && !r3.ok, "o app ainda não chamou nada: usa o token guardado na sessão — se ainda valer");
+    /* 1.10.0 (M1): só a chave do app — no armazenamento local também; outra chave, nunca */
+    const consulta = async (t, id) => {
+      let r = null;
+      t.w.addEventListener("cratos:signo:resultado", (ev) => { r = JSON.parse(ev.detail); });
+      t.w.dispatchEvent(new t.w.CustomEvent("cratos:signo:consultar", { detail: JSON.stringify({ reqId: id, doc: "52998224725", inicio: PER.inicio, fim: PER.fim }) }));
+      await ate(() => r, 2000);
+      return r;
+    };
+    const tl = montar({ local: TOKEN, totais: { "52998224725": 0 } });
+    const rl = await consulta(tl, "r5");
+    const to = montar({ outraChave: TOKEN, totais: { "52998224725": 0 } });
+    const ro = await consulta(to, "r6");
+    const cabTl = (tl.pedidos.find((p) => /listar-atos/.test(p.url)) || {}).headers || {};
+    checar(rl && rl.ok && cabTl.Authorization === TOKEN && !/^Bearer/.test(cabTl.Authorization),
+      "(1.10.0) a chave AUTH_TOKEN do armazenamento local também vale, e vai crua (sem \"Bearer\"), como o app envia");
+    checar(ro && ro.ok === false && /sem login/.test(ro.motivo) && !to.pedidos.some((p) => /listar-atos/.test(p.url)),
+      "⛔ (1.10.0) JWT em OUTRA chave do armazenamento NÃO é lido: só a chave do app (fim da varredura)");
   }
 
   /* ── 2. login com certificado ── */

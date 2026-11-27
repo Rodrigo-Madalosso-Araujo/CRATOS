@@ -11,9 +11,9 @@
  * (HARs do Rodrigo, 23/11/2026 — só a estrutura foi lida.)
  *
  * O token vive no app, não em cookie: por isso a consulta sai DAQUI, do contexto da
- * página, com o token que o próprio app usa — capturado quando o app o envia, ou lido do
- * armazenamento da sessão. O token nunca sai deste contexto: não vai para o content
- * script, nem para o storage da extensão.
+ * página, com o token que o próprio app usa — capturado quando o app o envia, ou lido da
+ * chave `AUTH_TOKEN` do próprio app (1.10.0: só essa chave). O token nunca sai deste
+ * contexto: não vai para o content script, nem para o storage da extensão.
  *
  * READ-ONLY: só o GET de listar atos — o mesmo dado que a tela mostra. Nada é alterado.
  * Central 8 = escrituras e procurações (o equivalente à CEP). Decisão do Rodrigo, 23/11.
@@ -58,17 +58,22 @@
   }
   const valido = (t) => expDe(t) * 1000 > Date.now() + 60000;
 
-  /* Sem token capturado (o app ainda não chamou nada desde que entramos): procura um JWT
-     válido no armazenamento da sessão do próprio app. Escolhe o que vence por último. */
+  /* Sem token capturado (o app ainda não chamou nada desde que entramos — este grampo entra
+     em document_idle, depois das chamadas de abertura do app): lê o token da sessão do
+     próprio app. 1.10.0 (parecer da STI, M1): SÓ a chave do app, `AUTH_TOKEN` (conferida
+     ao vivo em 27/11/2026, no armazenamento de sessão e no local de www.signo.org.br; o
+     valor é o JWT cru, como o app o envia). Nenhuma outra chave é lida. Entre as duas,
+     fica o token válido que vence por último. */
+  const CHAVE_TOKEN = "AUTH_TOKEN";
   function tokenGuardado() {
     let melhor = null, expMelhor = 0;
-    const olhar = (v) => {
-      if (typeof v !== "string") return;
-      const m = v.match(/(?:Bearer\s+)?eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g) || [];
-      for (const t of m) { const e = expDe(t); if (e > expMelhor) { expMelhor = e; melhor = t; } }
-    };
     for (const st of [window.sessionStorage, window.localStorage]) {
-      try { for (let i = 0; i < st.length; i++) olhar(st.getItem(st.key(i))); } catch (e) { /* segue */ }
+      let v = null;
+      try { v = st.getItem(CHAVE_TOKEN); } catch (e) { v = null; }
+      if (typeof v !== "string" || !/^(?:Bearer\s+)?eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(v.trim())) continue;
+      const t = v.trim();
+      const e = expDe(t);
+      if (e > expMelhor) { expMelhor = e; melhor = t; }
     }
     return melhor && valido(melhor) ? melhor : null;
   }

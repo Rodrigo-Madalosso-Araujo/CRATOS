@@ -346,11 +346,10 @@
         "são apagados, e o que sobrar é apagado quando o Firefox abre. Nada é enviado para servidor " +
         "do CRATOS — ele não tem servidor, nem telemetria. As requisições são as mesmas que você " +
         "faria à mão, nos sistemas oficiais."],
-      ["Atualizações", html`Automáticas, pelo próprio Firefox: ele consulta, cerca de uma vez por dia, a lista de
-        versões publicada no repositório do CRATOS no GitHub e baixa a versão nova assinada. Nessa consulta
-        não vai nenhum dado de processo. O botão abaixo consulta essa mesma lista na hora.
-        <div style="margin-top:8px"><button class="botao-novidades" id="procurar-atualizacao" type="button">Procurar atualização</button></div>
-        <div id="atualizacao-status" style="margin-top:6px;color:#b0b0b0">Instalar uma versão nova reinicia o CRATOS: use quando não houver convênio rodando.</div>`],
+      /* 1.10.0 (parecer da STI, C1): sem atualização automática até haver repositório oficial. */
+      ["Atualizações", html`Desativadas nesta versão. Versões novas só são instaladas depois de homologadas
+        pela STI do TRT18 e distribuídas por ela. A atualização automática volta quando houver o repositório
+        oficial. O CRATOS não consulta nenhum endereço para isso.`],
       ["Novidades", typeof CratosNovidades !== "undefined"
         ? html`<button class="botao-novidades" id="ver-novidades" type="button">Ver novidades das versões</button>` : "—"],
     ];
@@ -363,12 +362,11 @@
        </div>`);
     const bn = caixa.querySelector("#ver-novidades");
     if (bn) bn.onclick = abrirNovidades;
-    const bu = caixa.querySelector("#procurar-atualizacao");
-    if (bu) bu.onclick = procurarAtualizacao;
   }
 
   /* 1.9.2 (Rodrigo, 26/10): "um botãozinho nas configurações para o usuário checar se tem
-     novas atualizações". O fundo pede ao Firefox a mesma consulta que ele faz sozinho. */
+     novas atualizações". 1.10.0: DESLIGADO (parecer da STI, C1) — o botão saiu do "Sobre"
+     e o fundo não atende a mensagem. Fica a estrutura, aguardando o repositório oficial. */
   async function procurarAtualizacao() {
     const st = document.getElementById("atualizacao-status");
     const bu = document.getElementById("procurar-atualizacao");

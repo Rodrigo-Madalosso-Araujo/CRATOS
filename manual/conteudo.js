@@ -33,6 +33,7 @@ module.exports = { CONTATO, blocos: [
   { h1: "2. A regra de ouro", id: "regra-de-ouro" },
   { caixa: { tipo: "ok", titulo: "O CRATOS PREPARA. Você confere, assina e envia.", linhas: [
     "A extensão nunca clica em **Enviar**, nunca **Assina** com o seu certificado e nunca **Confirma** uma ordem no seu lugar.",
+    "A única exceção é sua escolha: nas consultas do **INFOJUD** e do **SNIPER**, você pode ligar nas Preferências o envio (ou o início) automático. Vem desligado, e a certidão registra quando foi automático.",
     "Em cada convênio, ela preenche os campos e PARA no ponto da decisão. O ato — o clique que produz efeito jurídico — é sempre seu.",
     "Guarde esta regra: se algo parece que \"vai sozinho até o fim\", não vai. **O último passo é sempre humano.**",
   ] } },
@@ -40,7 +41,7 @@ module.exports = { CONTATO, blocos: [
 
   /* ═══════════════ 3 ═══════════════ */
   { h1: "3. Instalação", id: "instalacao" },
-  { p: "O CRATOS é instalado uma única vez, no Firefox 140 ou mais novo. Você recebe o arquivo **cratos-X.Y.Z.xpi** (a extensão já assinada pela Mozilla). Ele também fica publicado nas Releases do projeto: github.com/Rodrigo-Madalosso-Araujo/CRATOS/releases." },
+  { p: "O CRATOS é instalado uma única vez, no Firefox 140 ou mais novo. Você recebe o arquivo **cratos-X.Y.Z.xpi** (a extensão já assinada pela Mozilla), na versão homologada pela STI do TRT18." },
   { passos: [
     "Salve o arquivo **.xpi** no computador.",
     "No Firefox, abra **Extensões e temas**: menu do Firefox → Extensões e temas, ou o atalho **Ctrl + Shift + A**.",
@@ -55,8 +56,8 @@ module.exports = { CONTATO, blocos: [
   { caixa: { tipo: "aviso", titulo: "Observação", linhas: [
     "Use sempre o arquivo **assinado** que você recebeu. O Firefox recusa o pacote sem assinatura.",
   ] } },
-  { caixa: { tipo: "info", titulo: "Atualizações automáticas", linhas: [
-    "Depois da primeira instalação, você não precisa instalar de novo: as versões novas do CRATOS chegam sozinhas pelo próprio Firefox, que consulta cerca de uma vez por dia a lista de versões publicada pelo responsável pela extensão.",
+  { caixa: { tipo: "info", titulo: "Atualizações", linhas: [
+    "Nesta versão, a atualização automática está desativada: cada versão nova do CRATOS passa pela homologação da STI do TRT18 e é distribuída por ela. A atualização automática volta quando houver o repositório oficial.",
     "Depois de cada atualização, o painel mostra uma vez o cartão \"Novidades\", com o que mudou (veja 5.11).",
   ] } },
 
@@ -73,7 +74,7 @@ module.exports = { CONTATO, blocos: [
     "**RENAJUD.** Marque o(s) tipo(s) de restrição e escolha o seu órgão na lista, que já é a do seu tribunal. O magistrado não precisa ser escolhido agora: na primeira inclusão, o CRATOS para no campo do RENAJUD, você escolhe, e ele guarda para as próximas (o mesmo vale para o órgão, se ficar em branco).",
     "**CNIB (opcional).** Vara esperada: em branco, o CRATOS só informa em que vara o CNIB está logado; preenchida, ele para se o CNIB estiver em outra.",
     "**Downloads.** A subpasta (padrão CRATOS) vale para todos os convênios.",
-    "**Juntada.** Escolha se o CRATOS cria a minuta da certidão ao terminar a fila e para quais polos libera a visibilidade.",
+    "**Juntada.** Escolha a visibilidade dos documentos às partes (se não escolher aqui, o CRATOS pergunta na primeira juntada) e se o resumo da minuta aparece sozinho ao terminar a fila.",
   ] },
   { p: "Clique em \"Salvar\". Os itens passam a \"pronto\". Os demais ajustes ficam nas Preferências (capítulo 6)." },
   { caixa: { tipo: "aviso", titulo: "Se faltar algo", linhas: [
@@ -97,9 +98,11 @@ module.exports = { CONTATO, blocos: [
   { p: "No painel, cada parte do processo aparece com uma caixinha de seleção. As partes do polo passivo (os executados) já vêm marcadas — são o alvo natural das pesquisas. O polo ativo vem desmarcado, para você não pesquisar o credor por engano. Marque ou desmarque como precisar." },
   { h2: "5.2. Inclusão ou Baixa", id: "inclusao-baixa" },
   { p: "Escolha o que vai fazer: **INCLUSÃO** (incluir restrições/ordens e fazer consultas) ou **BAIXA** (retirar restrições). O CRATOS mostra os convênios adequados a cada caso. As consultas — INFOJUD, CENSEC, CCS, SNIPER e PREVJUD — aparecem na INCLUSÃO; SAB, RENAJUD, CNIB e SerasaJUD aparecem nas duas." },
+  { p: "**Baixa do SAB: o \"Confirmar\" é seu.** Na baixa, o CRATOS abre a determinação, clica em \"Interromper\", preenche a justificativa e para. Você confere e clica em **Confirmar**; aí ele gera a certidão e a fila segue.", desde: "1.10.0" },
   { p: "**Baixa do SAB com mais de uma determinação ativa.** Se o processo tem duas ou mais determinações em processamento, o CRATOS pergunta qual interromper antes de a fila começar — nada vem marcado, e dá para pular o SAB. Se não houver nenhuma ativa, a fila mostra \"não há determinação ativa para interromper\".", desde: "1.9.4" },
   { h2: "5.3. Escolher os convênios e a ordem", id: "convenios-ordem" },
   { p: "Marque os convênios que quer executar. Você pode ajustar a ordem com as setinhas (▲▼). Depois, clique em **Executar selecionados**." },
+  { p: "Na INCLUSÃO, ao marcar o SAB aparece um aviso: ao executar, o CRATOS lança no processo o movimento 11382, que envia o processo ao SAB — o mesmo lançamento que você faria à mão.", desde: "1.10.0" },
   { captura: { arquivo: "04-convenios.png", desc: "painel na tela de seleção de convênios, com os botões Inclusão / Baixa" } },
   { h2: "5.4. A fila que anda sozinha", id: "fila" },
   { p: "A partir daí, o CRATOS executa um convênio de cada vez. Quando um termina — o que ele reconhece pela chegada da certidão — a extensão passa para o próximo automaticamente e fecha a aba do convênio concluído. Você acompanha o progresso pelo painel." },
@@ -117,6 +120,7 @@ module.exports = { CONTATO, blocos: [
   { h2: "5.5. O relatório do fim", id: "relatorio-fim" },
   { p: "Quando a fila termina, o painel mostra um resumo: quantos convênios foram concluídos e quais precisam da sua atenção (por exemplo, um que você pulou, que voltou incompleto ou cujo sistema estava fora do ar). Esse resumo é a sua conferência rápida — vale sempre ler." },
   { h2: "5.6. Buscar as respostas do INFOJUD", id: "respostas-infojud" },
+  { p: "**O \"Enviar\" do e-CAC é seu.** Com o padrão das Preferências, o CRATOS monta os pedidos de cada solicitação e para: confira e clique em **Enviar**; depois do envio ele segue sozinho para o próximo lote ou a próxima parte. Se preferir, ligue \"Enviar os pedidos automaticamente\" (veja 6.1).", desde: "1.10.0" },
   { p: "O INFOJUD não responde na hora: o pedido é registrado e a resposta chega na caixa postal do e-CAC minutos ou horas depois. Ao final da fila, o CRATOS já verifica e baixa as respostas disponíveis. Se ainda não chegaram, é normal — use o botão \"Coletar INFOJUD (resultados na caixa postal)\" mais tarde para buscar." },
   { p: "Junto com o INFOJUD, se a opção estiver ligada (veja 6.1), o CRATOS pesquisa antes das solicitações as empresas em que cada executado pessoa física é o responsável (\"Recuperar NI – CNPJ\") e gera uma certidão consolidada, com o endereço de cada empresa. A pesquisa é feita por trás, com a sua sessão do e-CAC: a tela fica coberta por um aviso enquanto ela roda, e no fim a faixa mostra um resumo (por exemplo, \"F.S.: 3 empresas; B.P.: nenhuma\")." },
   { p: "Se só o Recuperar NI estiver marcado (nenhum tipo de declaração ligado), o CRATOS faz apenas essa pesquisa: não abre a tela de solicitação nem consulta a caixa postal, porque a resposta é imediata." },
@@ -128,7 +132,7 @@ module.exports = { CONTATO, blocos: [
   ] },
   { p: "**Coletar SAB (posição das ordens + transferências).** No processo, o CRATOS lê no SAB as determinações de bloqueio e gera, para cada uma, uma certidão consolidada no padrão visual do relatório do SNIPER: exequente, juiz, valor, repetição, histórico, os executados com o valor realizado segundo o próprio SAB e a tabela das ordens (protocolo, data, tipo, situação, alvo, bloqueado, transferido). Junto vão os relatórios de detalhamento das ordens com transferência de valores, obtidos pelo SAB — sem entrar no SISBAJUD. Se o processo tem mais de uma determinação, aparece a lista para marcar: já vêm marcadas as em processamento e as que têm transferência nova; minutas não aparecem. Sai uma certidão para cada determinação marcada (assine uma antes de criar a próxima).", desde: "1.9.4" },
   { p: "Relatório que já está nos autos — o CRATOS reconhece pelo número da ordem no título do anexo — não é juntado de novo: a certidão diz \"já juntado em dd/mm\". Ordem ainda sem resposta aparece como \"aguardando\", que não é resultado. Se um relatório não puder ser obtido, a certidão diz que ele não foi obtido por falha técnica, e você coleta de novo.", desde: "1.9.4" },
-  { p: "**Coletar respostas SAB (transferências do dia).** Nas telas sem processo aberto (o Meu painel, por exemplo), o painel do CRATOS oferece este botão. Ele pergunta o dia (já vem o dia útil anterior; em feriado, ajuste à mão), o que juntar — só a resposta (documento \"Sisbajud (transferência)\" com os relatórios, como a vara já faz) ou a certidão consolidada + respostas — e se lança atividade no GIGS quando a obrigação estiver realizada. Depois percorre o SAB, acha as ordens com transferência daquele dia e, processo a processo, cria a minuta com os relatórios anexos.", desde: "1.9.4" },
+  { p: "**Coletar respostas SAB (transferências do dia).** Nas telas sem processo aberto (o Meu painel, por exemplo), o painel do CRATOS oferece este botão. Ele pergunta o dia (já vem o dia útil anterior; em feriado, ajuste à mão), o que juntar — só a resposta (documento \"Sisbajud (transferência)\" com os relatórios, como a vara já faz) ou a certidão consolidada + respostas — e se lança atividade no GIGS quando a obrigação estiver realizada. Depois percorre o SAB e acha as ordens com transferência daquele dia. Antes de criar qualquer minuta, mostra uma confirmação única, com a lista de processos, o tipo de documento e a visibilidade às partes; só com o seu clique ele segue, processo a processo, criando a minuta com os relatórios anexos.", desde: "1.9.4" },
   { caixa: { tipo: "aviso", titulo: "No fim do lote", desde: "1.9.4", linhas: [
     "Um relatório lista, por processo, o que foi juntado, o que já estava nos autos, o que está aguardando resposta (não juntado), as possíveis duplicidades a conferir (documento \"Sisbajud (transferência)\" sem número de ordem, juntado depois da ordem) e as falhas.",
     "Processo com documento em rascunho é pulado, com o motivo: conclua ou descarte o rascunho e rode de novo.",
@@ -143,9 +147,10 @@ module.exports = { CONTATO, blocos: [
     "A certidão relata as tentativas, com hora e retorno, sem afirmar a causa, e diz que a diligência deve ser repetida. Se nem o PJe responder, o problema pode ser a rede da unidade, e o CRATOS não oferece certidão.",
   ] } },
   { h2: "5.9. Juntar a certidão no processo", id: "juntada" },
-  { p: "Ao terminar os convênios, o CRATOS reúne o que foi feito em uma certidão e anexa os comprovantes, criando a minuta no processo. Ele cria a minuta e PARA: conferir, ajustar e assinar é você. Se preferir, use o botão \"Juntar certidão dos convênios\" para fazer isso quando quiser." },
+  { p: "Ao terminar os convênios, o CRATOS reúne o que foi feito em uma certidão e anexa os comprovantes. Use o botão \"Juntar certidão dos convênios\" (ou ligue nas Preferências para o resumo aparecer sozinho ao terminar a fila)." },
+  { p: "**Antes de criar a minuta, o CRATOS mostra um resumo:** o tipo do documento, os anexos (todos entram sigilosos) e a visibilidade às partes. Nada é criado no processo antes do seu clique em **Criar minuta**; \"Cancelar\" não cria nada. Depois de criada, ele PARA: conferir, ajustar e assinar é você.", desde: "1.10.0" },
   { p: "Inclusões e consultas saem numa certidão; cancelamentos de restrição, em outra; sistemas indisponíveis, numa terceira. Na baixa, quando o convênio não encontra restrição ativa para cancelar (CNIB e RENAJUD), também sai certidão, dizendo isso." },
-  { p: "Ao criar a certidão, o CRATOS também libera a visibilidade do documento para as partes do processo (você escolhe quais polos nas Preferências — veja 6.10)." },
+  { p: "**Visibilidade às partes.** O sigilo dos anexos os protege de terceiros, não das partes, a quem a lei garante o acesso (LC 105/2001, art. 3º). A escolha não tem padrão: se você ainda não escolheu nas Preferências (veja 6.10), o resumo pergunta — a recomendada é \"Polo ativo e polo passivo\" — e pode guardar a resposta. A escolha guardada aparece no resumo de cada minuta, e dá para trocá-la ali." },
   { caixa: { tipo: "aviso", titulo: "Importante", linhas: [
     "Depois que a minuta é criada, **confira e assine você mesmo**. Na tela de juntada não existe a pergunta de confirmação que os outros convênios têm — se você já assinou algo na sessão, o clique em Assinar assina direto.",
   ] } },
@@ -185,6 +190,7 @@ module.exports = { CONTATO, blocos: [
     ["Tipo de processo", "Como o e-CAC classifica o pedido.", "Ação Trabalhista"],
     ["Justificativa", "Texto da justificativa no e-CAC.", "execução"],
     ["Magistrado", "Só para quem tem delegação de mais de um magistrado no INFOJUD: o nome exatamente como aparece no e-CAC. Com um só, deixe em branco.", "—"],
+    ["Enviar os pedidos automaticamente", "Desligado, o CRATOS monta os pedidos e para antes do \"Enviar\" do e-CAC: você confere e envia, e ele segue. Ligado, ele envia por você (cada pedido fica registrado no e-CAC em seu nome).", "Desligado"],
     ["Ao terminar a fila", "Se o CRATOS verifica e colhe sozinho as respostas na caixa postal, só verifica e oferece o botão de colher, ou não verifica.", "Verificar e colher"],
     ["Pasta de download", "Subpasta onde os arquivos são salvos, dentro da pasta de downloads do Firefox.", "CRATOS"],
   ] },
@@ -272,7 +278,7 @@ module.exports = { CONTATO, blocos: [
     ["Enviar o detalhamento", "Se marca os relacionamentos e envia sozinho (só se a marcação sair limpa) ou marca e para para você clicar.", "Não (para)"],
     ["Quais relacionamentos detalhar", "Todos os detalháveis ou só os ativos (sem Data Fim).", "Todos"],
     ["Esconder inativos", "Só muda a exibição na tela, não a marcação.", "Não"],
-    ["Chip \"CCS - aguardar resposta\"", "Aplica o chip no processo depois que o detalhamento é enviado. A etiqueta precisa existir na vara.", "Ligado"],
+    ["Chip \"CCS - aguardar resposta\"", "Aplica o chip no processo depois que o detalhamento é enviado. A etiqueta precisa existir na vara.", "Desligado"],
     ["Motivo da consulta", "Texto do motivo (o número do processo já vai no campo próprio).", "Execução trabalhista"],
     ["Pasta de download", "Subpasta onde os arquivos são salvos.", "CRATOS"],
   ] },
@@ -284,6 +290,7 @@ module.exports = { CONTATO, blocos: [
   { h2: "6.8. SNIPER (investigação patrimonial)", id: "cfg-sniper" },
   { tabela: [
     ["Fontes", "Sisbajud (contas), Renajud (veículos), SERP/ONR (imóveis), AnacJud (aeronaves), Tribunal Marítimo (embarcações), TSE (bens declarados), SNGB (bens apreendidos) e CGU (sanções). Marque as que quer consultar.", "Todas"],
+    ["Iniciar a investigação automaticamente", "Desligado, o CRATOS informa o processo, marca as partes e as fontes e para: você confere e clica em \"Iniciar investigação\", e ele lê o resultado sozinho. Ligado, ele clica por você. A certidão diz quem iniciou.", "Desligado"],
     ["Pasta de download", "Subpasta onde os arquivos são salvos.", "CRATOS"],
   ] },
   { tabela: [
@@ -310,15 +317,20 @@ module.exports = { CONTATO, blocos: [
 
   { h2: "6.10. Juntada da certidão", id: "cfg-juntada" },
   { tabela: [
-    ["Ao terminar os convênios", "Criar a minuta da certidão automaticamente, ou deixar para você criar pelo botão do painel.", "Criar"],
-    ["Dar visibilidade às partes", "Liberar a certidão para o polo ativo e/ou o polo passivo. Marcando os dois, todas as partes enxergam.", "Ambos"],
+    ["Ao terminar os convênios", "Mostrar sozinho o resumo da minuta ao terminar a fila (você confere e cria), ou deixar para o botão do painel. A minuta só é criada com o seu clique.", "Não mostrar"],
+    ["Visibilidade dos documentos às partes", "Polo ativo e polo passivo (recomendado), só um deles, ou nenhuma parte. Sem escolha, o CRATOS pergunta na primeira juntada. Aparece no resumo de cada minuta.", "Sem padrão"],
   ] },
 
   { h2: "6.11. Novidades da versão e Sobre", id: "cfg-novidades" },
   { tabela: [
     ["Mostrar novidades", "Mostra no painel o cartão de novidades depois de cada atualização.", "Ligado"],
   ] },
-  { p: "No fim das Preferências fica o cartão \"Sobre o CRATOS\", com a versão instalada, o que a extensão faz com os seus dados, o botão \"Ver novidades das versões\" e o botão **Procurar atualização**: ele confere na hora a lista de versões no GitHub e, se houver versão nova, oferece \"Instalar agora\" (o Firefox pergunta e atualiza por cima, sem perder as Preferências; use quando não houver convênio rodando)." },
+  { p: "No fim das Preferências fica o cartão \"Sobre o CRATOS\", com a versão instalada, o que a extensão faz com os seus dados e o botão \"Ver novidades das versões\". Nesta versão não há atualização automática: as versões novas são homologadas e distribuídas pela STI do TRT18." },
+
+  { h2: "6.12. Diagnóstico", id: "cfg-diagnostico" },
+  { tabela: [
+    ["Registrar mensagens detalhadas no console", "Desligado, o console do navegador só mostra avisos e erros. Ligue quando precisar investigar um problema com o responsável e desligue depois: as mensagens detalhadas trazem número de processo e endereços dos sistemas (os nomes saem mascarados).", "Desligado"],
+  ] },
 
   /* ═══════════════ 7 ═══════════════ */
   { quebra: true },
@@ -331,7 +343,8 @@ module.exports = { CONTATO, blocos: [
     "**Falha técnica nunca vira certidão negativa.** Se um sistema não responder como esperado, a certidão diz que a consulta não pôde ser concluída e deve ser repetida.",
     "**Os arquivos ficam na sua pasta de downloads,** na subpasta CRATOS (ou a que você configurar).",
     "**Junte antes de fechar a aba do processo.** Ao fechar a aba, os dados daquele processo são apagados do navegador (veja 5.10).",
-    "**Dados de processo não saem da sua máquina.** O CRATOS não tem servidor próprio nem telemetria — ele só opera os sistemas oficiais, com o seu login. A única consulta externa é à lista de versões do CRATOS (a do Firefox, uma vez por dia, e a do botão \"Procurar atualização\"), e nela não vai nenhum dado de processo.",
+    "**Dados de processo não saem da sua máquina.** O CRATOS não tem servidor próprio nem telemetria — ele só opera os sistemas oficiais, com o seu login. Ele não consulta nenhum endereço fora dos sistemas oficiais.",
+    "**Se um sistema oficial parar de funcionar,** desligue o CRATOS no interruptor do painel e recarregue a página: com ele desligado, nenhum script dele entra nas páginas dos convênios.",
   ] },
   { h2: "7.1. Quando algo para: a faixa e o relatório do problema", id: "quando-para" },
   { p: "Quando um convênio não pode seguir, o CRATOS para e mostra uma faixa vermelha que começa com **PAREI:**, com o motivo em português claro e a informação se algo já tinha sido enviado (por exemplo, \"Nada foi enviado. Confira a tela e execute de novo.\"). Muitas vezes, basta seguir a instrução da faixa." },
@@ -344,16 +357,16 @@ module.exports = { CONTATO, blocos: [
   { h1: "8. Perguntas frequentes", id: "faq" },
   { faq: [
     ["Instalei e o botão do CRATOS não aparece.", "Abra um processo no PJe, na tela de detalhes — o botão flutuante do CRATOS aparece nesse contexto. Se mesmo assim não surgir, confirme em Extensões e temas se a extensão está ativada."],
-    ["O Firefox não deixa instalar o arquivo.", "Use o arquivo .xpi assinado que você recebeu (ou o da página de Releases). O Firefox recusa pacotes sem assinatura."],
+    ["O Firefox não deixa instalar o arquivo.", "Use o arquivo .xpi assinado que você recebeu. O Firefox recusa pacotes sem assinatura."],
     ["Um convênio não avançou sozinho.", "Alguns exigem uma ação sua (login, confirmação, assinatura). Conclua no sistema e clique em \"Concluí — próximo\", ou use \"Pular\" para seguir e voltar depois."],
     ["A resposta do INFOJUD não veio.", "É normal: o INFOJUD responde depois, na caixa postal. Tente de novo mais tarde pelo botão \"Coletar INFOJUD (resultados na caixa postal)\"."],
     ["O CCS ou o PREVJUD não respondeu na hora.", "Também é normal. Use \"Coletar CCS\" no dia seguinte, ou \"Coletar PREVJUD\" mais tarde (veja 5.7)."],
     ["O CCS voltou em branco.", "Pode ser instabilidade do Banco Central ou um cookie de sessão antiga. Abra o CCS à mão (www3.bcb.gov.br/ccs): se vier em branco também, é o Banco Central — tente mais tarde. Se abrir normal, limpe os cookies do site (cadeado da barra de endereço → \"Limpar cookies e dados do site\") e mande o CCS de novo pelo CRATOS. Nesse caso nada é certificado."],
     ["Fechei a aba do processo e a juntada não oferece mais as certidões.", "Ao fechar a aba, o CRATOS apaga os dados daquele processo. Os arquivos continuam na sua pasta de downloads: anexe à mão ou refaça o convênio (veja 5.10)."],
     ["O sistema do convênio estava fora do ar.", "Use \"Verificar disponibilidade do convênio\" no painel. Se a indisponibilidade se confirmar, você pode gerar a certidão (veja 5.8)."],
-    ["Como recebo as versões novas?", "Sozinho: o Firefox atualiza o CRATOS automaticamente, cerca de uma vez por dia. Para buscar na hora, use \"Procurar atualização\" no cartão \"Sobre\" das Preferências. Depois de cada atualização, o painel mostra o que mudou."],
+    ["Como recebo as versões novas?", "Pela STI do TRT18, que homologa e distribui cada versão. Nesta versão não há atualização automática. Depois de cada atualização, o painel mostra o que mudou."],
     ["A certidão da juntada saiu com um documento a menos.", "Atualize para a versão mais recente do CRATOS. Se persistir, gere o relatório do problema, se houver faixa vermelha, e avise o responsável (veja o Contato)."],
-    ["Posso confiar que ele não vai enviar/assinar por engano?", "Sim. Por decisão de projeto, o CRATOS nunca clica em Enviar, Confirmar ou Assinar. Ele para antes do ato."],
+    ["Posso confiar que ele não vai enviar/assinar por engano?", "Sim. Por decisão de projeto, o CRATOS nunca clica em Confirmar ou Assinar, e para antes do ato. O envio das consultas do INFOJUD e do SNIPER só é automático se você ligar essa opção nas Preferências."],
   ] },
 
   /* ═══════════════ contato ═══════════════ */

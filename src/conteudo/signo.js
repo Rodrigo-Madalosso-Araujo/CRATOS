@@ -32,7 +32,8 @@
   const semCortina = () => { try { CratosOverlay.esconder(); } catch (e) { /* segue */ } };
   const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-  (function injetar() {
+  /* 1.10.0 (parecer da STI, M5): só com a extensão ligada (ou quando for ligada). */
+  Store.quandoLigada(function injetar() {
     try {
       const s = document.createElement("script");
       s.src = browser.runtime.getURL("conteudo/signo-api.js");
@@ -40,7 +41,7 @@
       (document.head || document.documentElement).appendChild(s);
       s.onload = () => s.remove();
     } catch (e) { console.error("CRATOS/CANP: falha ao injetar o grampo:", e); }
-  })();
+  });
 
   /* ── conversa com o grampo ── */
   let seq = 0;

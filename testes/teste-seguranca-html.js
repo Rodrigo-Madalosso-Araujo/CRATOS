@@ -156,7 +156,15 @@ async function secaoPainel() {
   checar(injetado(js) === 0 && js.textContent.includes(P1) && js.textContent.includes(P2),
     "⛔ juntada: título e convênios da certidão aparecem como texto");
   const bCriar = js.querySelector("[data-cert]");
-  if (bCriar) { bCriar.onclick(); await tick(120); }
+  if (bCriar) { bCriar.onclick(); await tick(); }
+  /* 1.10.0: antes de criar, o resumo (título e anexos como texto) e a escolha da visibilidade */
+  const resumo = corpo.querySelector("#cx-resumo-juntada");
+  checar(resumo && injetado(resumo) === 0 && resumo.textContent.includes(P1),
+    "⛔ (1.10.0) resumo da juntada: título e anexos aparecem como texto");
+  const rAmbos = resumo && resumo.querySelector('input[name="cx-vis"][value="ambos"]');
+  if (rAmbos) { rAmbos.checked = true; rAmbos.onchange && rAmbos.onchange(); }
+  const bResumo = resumo && resumo.querySelector("#cx-resumo-criar");
+  if (bResumo) { bResumo.onclick(); await tick(120); }
   const js2 = corpo.querySelector("#cx-juntar-status");
   checar(js2 && injetado(js2) === 0 && js2.textContent.includes("window.__xss=3"),
     "⛔ juntada: mensagem de erro do PJe aparece como texto");

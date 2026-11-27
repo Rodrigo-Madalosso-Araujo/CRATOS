@@ -262,52 +262,41 @@ function paginaExtensao(corpoHtml, mem, catalogo) {
       "lista nova chegando com as Preferências abertas: troca as opções sem perder a escolha");
   }
 
-  /* ── 4a. botão "Procurar atualização" (Rodrigo, 26/10) ──────────────────── */
+  /* ── 4a. atualização DESLIGADA na 1.10.0 (parecer da STI de 27/11, item C1) ──
+     Até a 1.9.9: botão "Procurar atualização" (Rodrigo, 26/10) + update_url no manifest.
+     Agora: sem update_url, sem botão, sem leitura; a estrutura fica, aguardando o
+     repositório oficial (Jira do CSJT). */
   {
     const p = paginaExtensao('<div id="modulos"></div>', {}, CATALOGO);
     p.w.eval(ler("comum", "storage.js"));
     p.w.eval(ler("opcoes", "opcoes.js"));
     await tick(250);
-    const bu = p.d.getElementById("procurar-atualizacao"), st = () => p.d.getElementById("atualizacao-status").textContent;
-    const resposta = { v: null };
-    const orig = p.w.browser.runtime.sendMessage;
-    p.w.browser.runtime.sendMessage = async (m) => (m && m.tipo === "verificar_atualizacao") ? resposta.v : orig(m);
-    const clicar = async (v) => { resposta.v = v; bu.click(); await tick(30); return st(); };
-    checar(bu && /use quando não houver convênio rodando/.test(st()), "Preferências → Sobre: botão \"Procurar atualização\", com o aviso de que instalar reinicia o CRATOS");
-    const LINK = "https://github.com/Rodrigo-Madalosso-Araujo/CRATOS/releases/download/v1.9.3/cratos-1.9.3.xpi";
-    const t1 = await clicar({ ok: true, status: "no_update", atual: "1.9.2" });
-    const t2 = await clicar({ ok: true, status: "update_available", versao: "1.9.3", atual: "1.9.2", link: LINK });
-    const bi = p.d.getElementById("instalar-atualizacao");
-    if (bi) { bi.click(); await tick(20); }
-    const instalou = p.msgs.find((m) => m.tipo === "instalar_atualizacao");
-    const t4 = await clicar({ ok: false, status: "erro" });
-    checar(/versão mais recente \(1\.9\.2\)/.test(t1) && /Versão 1\.9\.3 disponível \(você está na 1\.9\.2\)/.test(t2) && /sem perder as Preferências/.test(t2) &&
-      instalou && instalou.link === LINK && /Não consegui consultar agora/.test(t4),
-      "respostas: versão mais recente / versão nova com \"Instalar agora\" / não consegui");
+    const sobre = p.d.body.textContent;
+    checar(!p.d.getElementById("procurar-atualizacao") && /Desativadas nesta versão/.test(sobre) && /homologadas\s+pela STI/.test(sobre),
+      "⛔ (1.10.0) Preferências → Sobre: sem o botão \"Procurar atualização\"; diz que as versões passam pela STI");
+    const man = JSON.parse(ler("manifest.json"));
+    const gecko = (man.browser_specific_settings || {}).gecko || {};
+    checar(!("update_url" in gecko), "⛔ (1.10.0) manifest SEM update_url: o Firefox não busca versão nova sozinho");
     const bg = ler("background.js");
+    const semComentario = bg.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+    checar(!/case "verificar_atualizacao"|case "instalar_atualizacao"/.test(semComentario) && !/github|raw\.githubusercontent/i.test(semComentario),
+      "⛔ (1.10.0) o fundo não atende \"verificar/instalar atualização\" e não tem endereço do GitHub fora de comentário");
     const pega = (nome) => (bg.match(new RegExp("(?:async )?function " + nome + "\\([^)]*\\) \\{[\\s\\S]*?\\n\\}")) || [""])[0];
-    const codigo = [(bg.match(/const LINK_RELEASE = [^\n]+/) || [""])[0], pega("_cmpVersao"), pega("verificarAtualizacao"), pega("instalarAtualizacao")].join("\n");
+    const codigo = [(bg.match(/const ENDERECO_ATUALIZACAO = [^\n]+/) || [""])[0], (bg.match(/const LINK_RELEASE = [^\n]+/) || [""])[0],
+      pega("_cmpVersao"), pega("verificarAtualizacao"), pega("instalarAtualizacao")].join("\n");
     const abas = [];
-    const ctx = { browser: { runtime: { getManifest: () => ({ version: "1.9.2", browser_specific_settings: { gecko: { id: "cratos@trt18.local",
-      update_url: "https://raw.githubusercontent.com/Rodrigo-Madalosso-Araujo/CRATOS/main/updates.json" } } }) },
+    let buscou = 0;
+    const ctx = { browser: { runtime: { getManifest: () => ({ version: "1.10.0", browser_specific_settings: { gecko: { id: "cratos@trt18.local" } } }) },
       tabs: { create: async (o) => abas.push(o.url) } } };
     vm.createContext(ctx);
-    let a1 = {}, a2 = {}, a3 = {}, a4 = {}, i1 = {}, i2 = {};
+    let v = {}, i = {};
     try {
       vm.runInContext(codigo + ";globalThis.__v = verificarAtualizacao; globalThis.__i = instalarAtualizacao;", ctx);
-      const upd = (lista) => ({ fetch: async (u, o) => ({ ok: true, url: u, opts: o, json: async () => ({ addons: { "cratos@trt18.local": { updates: lista } } }) }) });
-      a1 = await ctx.__v(upd([{ version: "1.9.1", update_link: "x" }, { version: "1.9.3", update_link: LINK }]));
-      a2 = await ctx.__v(upd([{ version: "1.9.1" }, { version: "1.9.2" }]));
-      a3 = await ctx.__v({ fetch: async () => { throw new Error("rede"); } });
-      a4 = await ctx.__v(upd([{ version: "2.0.0", update_link: "https://outro.site/cratos-2.0.0.xpi" }]));
-      i1 = await ctx.__i({ link: LINK });
-      i2 = await ctx.__i({ link: "https://outro.site/x.xpi" });
-    } catch (e) { /* versão sem o código */ }
-    checar(a1.ok && a1.status === "update_available" && a1.versao === "1.9.3" && a1.link === LINK && a2.status === "no_update" && a3.ok === false &&
-      a4.status === "update_available" && a4.link === "",
-      "fundo: lê o updates.json do update_url, pega a maior versão e compara; link fora do repositório do CRATOS é descartado");
-    checar(i1.ok && abas.length === 1 && abas[0] === LINK && i2.ok === false && !/requestUpdateCheck\(/.test(bg),
-      "\"Instalar agora\" abre só o .xpi da release do CRATOS (o Firefox pergunta e instala); sem a API que o Firefox não tem");
+      v = await ctx.__v({ fetch: async () => { buscou++; return { ok: true, json: async () => ({}) }; } });
+      i = await ctx.__i({ link: "https://github.com/Rodrigo-Madalosso-Araujo/CRATOS/releases/download/v1.9.9/cratos-1.9.9.xpi" });
+    } catch (e) { /* versão sem a estrutura */ }
+    checar(v.status === "desativada" && buscou === 0 && i.ok === false && abas.length === 0,
+      "(1.10.0) a estrutura fica, desligada: não consulta endereço nenhum e não abre pacote nenhum");
   }
 
   /* ── 4b. órgãos do RENAJUD embutidos (coleta do Rodrigo, 26/10) ─────────── */

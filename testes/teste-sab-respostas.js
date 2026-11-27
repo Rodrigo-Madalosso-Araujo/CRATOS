@@ -467,6 +467,17 @@ function fetchFalso(opc) {
     checar(e.d.querySelector("#cx-lote-gigs").checked, "lote: GIGS segue a Preferência (ligada neste cenário)");
     inp.value = "2026-11-12";
     e.d.querySelector("#cx-lote-ir").click();
+    /* 1.10.0 (parecer da STI, A2/J3): confirmação ÚNICA antes de qualquer minuta */
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    const conf = e.d.querySelector("#cx-lote-confirmar");
+    const irConf = conf && conf.querySelector("#cx-lote-confirmar-ir");
+    checar(conf && /Confira antes de juntar/.test(conf.textContent) && /Sisbajud \(transferência\)/.test(conf.textContent) &&
+      /processo\(s\)/.test(conf.textContent) && irConf && irConf.disabled &&
+      !f.chamadas.some((c) => c.metodo === "POST" && /minuta\/A\/metadados$/.test(c.caminho)),
+      "⛔ (1.10.0) lote: antes de juntar, confirmação com os processos, o tipo e a visibilidade — sem escolha, não segue; nada criado ainda");
+    const rAmb = conf.querySelector('input[name="cx-vis"][value="ambos"]');
+    rAmb.checked = true; rAmb.onchange();
+    irConf.click();
     await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 8000);
     const txt = e.d.querySelector("#cx-lote-sab-area").textContent;
     checar(/3 processo\(s\) com transferência; 1 com juntada/.test(txt) || /2 processo\(s\) com transferência; 1 com juntada/.test(txt),
@@ -485,6 +496,24 @@ function fetchFalso(opc) {
     checar(gigs.length === 1 && /"idProcesso":"555"/.test(gigs[0].corpo), "lote: GIGS (opção ligada) só no processo com obrigação realizada");
     checar(!f.chamadas.some((c) => /assinar|assinatura|transicoes/i.test(c.caminho)), "⛔ lote: o CRATOS nunca assina nem chama transição do SAB");
     checar(!!e.d.querySelector("#cx-lote-assinar"), "lote: oferece a assinatura assistida");
+    checar(((e.mem["cratos:config"] || {}).juntada || {}).visibilidade === "ambos",
+      "(1.10.0) lote: a escolha da visibilidade fica guardada nas Preferências (caixa marcada)");
+  }
+
+  /* 5c-bis. (1.10.0) Cancelar na confirmação do lote: nada é criado */
+  {
+    const f = fetchFalso();
+    const e = montarPainel(SRC, { responder: fundoSimulado(), fetch: f });
+    e.P.renderSemProcesso();
+    await e.P.abrirLoteSab();
+    e.d.querySelector("#cx-lote-dia").value = "2026-11-12";
+    e.d.querySelector("#cx-lote-ir").click();
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    e.d.querySelector("#cx-lote-confirmar-cancelar").click();
+    await espera(() => /Cancelado: nada foi juntado/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 3000);
+    checar(/Cancelado: nada foi juntado/.test(e.d.querySelector("#cx-lote-sab-area").textContent) &&
+      !f.chamadas.some((c) => c.metodo === "POST" && /minuta\/A\/metadados$/.test(c.caminho)),
+      "⛔ (1.10.0) lote: cancelar na confirmação não cria minuta nenhuma");
   }
 
   /* 5d. Juntada que falha: o relatório NÃO diz "juntado" */
@@ -495,6 +524,9 @@ function fetchFalso(opc) {
     await e.P.abrirLoteSab();
     e.d.querySelector("#cx-lote-dia").value = "2026-11-12";
     e.d.querySelector("#cx-lote-ir").click();
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    { const c = e.d.querySelector("#cx-lote-confirmar"); const r = c.querySelector('input[name="cx-vis"][value="ambos"]');
+      r.checked = true; r.onchange(); c.querySelector("#cx-lote-confirmar-ir").click(); }
     await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 8000);
     const txt = e.d.querySelector("#cx-lote-sab-area").textContent;
     checar(!/✓ juntado/.test(txt) && /NÃO juntado/.test(txt) && /não achei o tipo de documento "Sisbajud \(transferência\)"/.test(txt) && !e.d.querySelector("#cx-lote-assinar"),

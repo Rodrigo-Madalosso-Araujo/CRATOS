@@ -164,13 +164,15 @@
     }, 2000);
   }
 
-  // ── BAIXA automática ──────────────────────────────────────────────────────
-  // Clica Interromper -> preenche justificativa fixa -> Confirma -> monitora a
-  // situação mudar -> gera certidão de baixa e fecha a aba. Só age em determinação
-  // aberta pelo CRATOS com operacao "baixa" (trava via sab_estado).
+  // ── BAIXA assistida ───────────────────────────────────────────────────────
+  // Clica Interromper -> preenche a justificativa -> PARA com o diálogo aberto.
+  // O "Confirmar" é da pessoa (1.10.0, parecer da STI de 27/11/2026, item C2:
+  // interromper a ordem de bloqueio é ato, e ato é sempre humano). Depois do
+  // clique dela, monitora a situação mudar -> gera a certidão e fecha a aba.
+  // Só age em determinação aberta pelo CRATOS com operacao "baixa" (trava via sab_estado).
   async function executarBaixaAutomatica(idDeterminacao, est) {
     const base = location.origin;
-    console.log("CRATOS/SAB baixa: iniciando interrupção automática de", idDeterminacao);
+    console.log("CRATOS/SAB baixa: preparando a interrupção de", idDeterminacao);
 
     // Baseline da situação (não dependemos de saber a string "interrompida").
     let situacaoInicial = "";
@@ -189,7 +191,7 @@
     }
     btn.click();
 
-    // 2) Justificativa no popup + Confirmar.
+    // 2) Justificativa no popup. O "Confirmar" fica para a pessoa.
     const escopoPopup = "mat-dialog-container, .cdk-overlay-container, .mat-dialog-container";
     const ta = await _esperarElemento(
       () => document.querySelector("textarea.dialogo-textarea") ||
@@ -204,21 +206,24 @@
       () => _acharPorTexto(["Confirmar"], escopoPopup), 8000);
     if (!btnConfirmar) {
       return CratosFaixa.parar("sab", "preenchi a justificativa mas não achei o 'Confirmar' do "
-        + "pop-up. A interrupção NÃO foi confirmada — confirme à mão.");
+        + "pop-up. A interrupção NÃO foi confirmada — confira e confirme à mão.");
     }
-    await Store.marco("SAB", est.numProcesso, "o CRATOS confirmou a interrupção da determinação no SAB");   // 1.9.3
-    btnConfirmar.click();
-    console.log("CRATOS/SAB baixa: interrupção confirmada; aguardando mudança de situação.");
+    /* 1.10.0 (C2): o CRATOS NÃO clica em "Confirmar". */
+    CratosFaixa.alertar("sab", "a justificativa está preenchida. Confira a determinação e o texto "
+      + "e clique em CONFIRMAR para interromper — a interrupção é sua. Depois disso eu gero a "
+      + "certidão e sigo sozinho.");
+    console.log("CRATOS/SAB baixa: aguardando a pessoa confirmar a interrupção.");
 
     // 3) Monitora a situação mudar em relação ao baseline -> conclui.
     const t0 = Date.now();
-    const TIMEOUT_MS = 90 * 1000;
+    const TIMEOUT_MS = 10 * 60 * 1000;   // a pessoa confere com calma
     const timer = setInterval(async () => {
       if (Date.now() - t0 > TIMEOUT_MS) {
         clearInterval(timer);
-        return CratosFaixa.parar("sab", "confirmei a interrupção, mas o SAB não mudou a situação da "
-          + "determinação em 90 segundos. Confira a situação dela na tela — pode "
-          + "ter dado certo e demorado.", { enviado: true });
+        return CratosFaixa.parar("sab", "a situação da determinação não mudou em 10 minutos: a "
+          + "interrupção não foi confirmada, ou o SAB demorou.", {
+            cauda: "Se você clicou em Confirmar, confira a situação na tela antes de repetir. "
+              + "Se não clicou, nada foi interrompido." });
       }
       let estAgora = null;
       try { estAgora = await Store.get("sab_estado"); } catch (e) {}
@@ -232,6 +237,9 @@
         if (s && s !== situacaoInicial) {
           clearInterval(timer);
           console.log("CRATOS/SAB baixa: situação", situacaoInicial, "->", s, "(baixada).");
+          /* 1.9.3 → 1.10.0: o marco contra refazer nasce quando a interrupção
+             (confirmada pela pessoa) aparece no SAB. */
+          await Store.marco("SAB", est.numProcesso, "a interrupção da determinação foi confirmada no SAB");
           await concluirSab(est, det);
         }
       } catch (e) { /* tenta de novo */ }
@@ -762,6 +770,7 @@
     marcarTodasAsPartes, injetarBotaoMarcarPartes,
     iniciarAutoConclusao, concluirSab,
     mostrarPopupConfirmacao,   // 1.5.5: teste de escape do popup
+    executarBaixaAutomatica,   // 1.10.0: a baixa para antes do "Confirmar" (C2)
   };
 
 })();

@@ -54,7 +54,9 @@ function montar(o) {
     ativo: true, numProcesso: F.PROC_FMT, numeroDigitos: F.PROC,
     /* 1.9.7: as partes marcadas no painel são as que o SNIPER investiga — por padrão, as duas */
     docsPainel: [{ nome: F.NOME_PJ, doc: F.CNPJ }, { nome: F.NOME_PF, doc: F.CPF }],
-    config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS" },
+    /* 1.10.0: as seções antigas exercitam o início AUTOMÁTICO (ligado nas Preferências);
+       a seção 1.10.0 no fim exercita o padrão, em que a pessoa clica. */
+    config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS", iniciarAuto: true },
     fase: "iniciado", abertoEm: new Date(AGORA).toISOString(),
   }, op.estado || {});
   mem["cratos:sniper_estado"] = estado;
@@ -461,7 +463,7 @@ const texto = (m) => (m && m.linhas ? m.linhas.join("\n") : "");
 
   /* ── 6. fontes pelas Preferências; fonte que não respondeu ─────────────── */
   {
-    const t = montar({ estado: { config: { fontes: ["sisbajud", "renajud", "serp", "anacjud", "embarcacao", "bem-declarado"], pasta: "CRATOS" } } });
+    const t = montar({ estado: { config: { fontes: ["sisbajud", "renajud", "serp", "anacjud", "embarcacao", "bem-declarado"], pasta: "CRATOS", iniciarAuto: true } } });
     await ate(() => pdfs(t).length >= 2, 6000);
     const desmarcadas = ["mat-mdc-checkbox-7-input", "mat-mdc-checkbox-8-input"].every((id) => !t.d.getElementById(id).checked);
     checar(desmarcadas && t.d.getElementById("mat-mdc-checkbox-1-input").checked, "fontes desligadas nas Preferências são DESMARCADAS na tela antes de iniciar");
@@ -610,7 +612,7 @@ const texto = (m) => (m && m.linhas ? m.linhas.join("\n") : "");
 
   /* ── 9. (1.9.3, 11/11) Preferências: juntar ou não os processos e o grafo ── */
   {
-    const t = montar({ grafo: "ok", estado: { config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS", processos: false, grafo: false } } });
+    const t = montar({ grafo: "ok", estado: { config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS", processos: false, grafo: false, iniciarAuto: true } } });
     await ate(() => pdfs(t).length >= 2, 30000);
     const rel = pdfs(t).find((m) => m.detalhe === "relatorio") || {}, cert = pdfs(t).find((m) => m.detalhe === "certidao") || {};
     const r = texto(rel), c = texto(cert), B = JSON.stringify(rel.relatorioSniper || []);
@@ -630,7 +632,7 @@ const texto = (m) => (m && m.linhas ? m.linhas.join("\n") : "");
       !/"Número"/.test(B), "relatório desenhado: as mesmas observações, sem a tabela de processos");
   }
   {
-    const t = montar({ grafo: "ok", estado: { config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS", processos: false } } });
+    const t = montar({ grafo: "ok", estado: { config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS", processos: false, iniciarAuto: true } } });
     await ate(() => pdfs(t).length >= 2, 30000);
     const rel = pdfs(t).find((m) => m.detalhe === "relatorio") || {};
     checar(!t.abasProcessos && t.abasGrafo === 1 && rel.grafoSniper && rel.grafoSniper.grafos.length === 2,
@@ -682,6 +684,41 @@ const texto = (m) => (m && m.linhas ? m.linhas.join("\n") : "");
     const r = await ctx.__S.executar({ numeroProcesso: F.PROC_FMT, partes: [{ nome: "SEM DOC", cpfcnpj: "", polo: "passivo" }] }, "consulta");
     checar(r.ok === false && /Nenhuma das partes marcadas tem CPF\/CNPJ/.test(r.motivo || "") && !ctx.gravado,
       "módulo: nenhuma parte marcada com CPF/CNPJ → recusa antes de abrir o SNIPER");
+  }
+
+  /* ── 10. (1.10.0, parecer da STI, A1) início pela PESSOA, que é o padrão ── */
+  {
+    const vm = require("vm");
+    const ctx = { console: { log() {} } };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, "modulos", "sniper.js"), "utf8") + "\nglobalThis.__c = _sniperConfig;", ctx);
+    checar(ctx.__c({}).iniciarAuto === false && ctx.__c({ iniciarAutomatico: { ativo: false } }).iniciarAuto === false &&
+      ctx.__c({ iniciarAutomatico: { ativo: true } }).iniciarAuto === true,
+      "(1.10.0) Preferência \"Iniciar a investigação automaticamente\": DESLIGADA de fábrica; só `{ ativo: true }` liga");
+  }
+  {
+    const t = montar({ estado: { config: { fontes: F.FONTES_TELA.map(([s]) => s), pasta: "CRATOS" } } });
+    await ate(() => t.faixas.some((f) => /o início é seu/.test(f.t)), 6000);
+    await tick(60);
+    checar(t.posts === 0 && !t.mem["cratos:orq_marco"] && (t.mem["cratos:sniper_estado"] || {}).fase === "aguardando_inicio",
+      "⛔ (1.10.0) padrão: prepara processo, partes e fontes e PARA — o CRATOS não clica em \"Iniciar investigação\"");
+    checar(t.cortina[t.cortina.length - 1] === "esconder", "(1.10.0) a cortina sai para a pessoa poder clicar");
+    /* a pessoa clica */
+    t.api.io.clicar(t.d.querySelector('button[type="submit"]'));
+    await ate(() => pdfs(t).length >= 2, 9000);
+    const c = texto(pdfs(t).find((m) => m.detalhe === "certidao") || {});
+    const mc = t.mem["cratos:orq_marco"] || {};
+    checar(t.posts === 1 && pdfs(t).length >= 2 && mc.convenio === "SNIPER",
+      "(1.10.0) depois do clique da pessoa, o CRATOS lê o resultado sozinho e gera relatório e certidão; o marco nasce aí");
+    checar(/iniciada pelo\(a\) responsável por este ato, no formulário preparado pelo CRATOS/.test(c) && !/ligou o início automático/.test(c),
+      "(1.10.0) certidão: a investigação foi iniciada pelo(a) responsável");
+  }
+  {
+    const t = montar();
+    await ate(() => pdfs(t).length >= 2, 6000);
+    const c = texto(pdfs(t).find((m) => m.detalhe === "certidao") || {});
+    checar(/iniciada pelo CRATOS, a pedido do\(a\) responsável por este ato, que ligou o início automático nas Preferências/.test(c),
+      "(1.10.0) início automático ligado: a certidão registra que foi por configuração do(a) responsável");
   }
 
   console.log(`\n=== ${NOME} ===`);

@@ -178,6 +178,16 @@ const ModuloInfojud = {
        horas depois. Então, na maioria das execuções, a verificação automática vai
        dizer "ainda não respondeu" — e isso é o certo, não uma falha. Quem achar a
        frase repetitiva desliga aqui. */
+    /* 1.10.0 — parecer da STI de 27/11/2026, item A1. O envio automático é o
+       comportamento herdado do InfoJOB (aprovado pela CSI na Solicitação 29898,
+       16/07/2026, versão 2.2.4). No CRATOS passa a ser OPCIONAL e vem DESLIGADO:
+       desligado, a extensão monta os pedidos e para antes do "Enviar". */
+    enviarAutomatico: {
+      tipo: "toggle",
+      padrao: { ativo: false },
+      rotulo: "Enviar os pedidos automaticamente (sem parar antes do \"Enviar\" do e-CAC)",
+      nota: "Desligado (padrão): o CRATOS monta os pedidos de cada solicitação e para; você confere e clica em Enviar, e ele segue sozinho. Ligado: ele clica em Enviar por você. Cada pedido fica registrado no e-CAC em seu nome.",
+    },
     colheitaAutomatica: {
       tipo: "escolha",
       opcoes: [

@@ -285,20 +285,21 @@ const CERT = {
     { idPessoa: 331029, nome: "PARTE PASSIVA DOIS", polo: "PASSIVO", visibilidade: false },
   ];
 
-  /* polosDaConfig: o padrão e os limites da leitura da Preferência. */
+  /* polosDaConfig (1.10.0, parecer da STI, A2): SEM padrão de fábrica. */
   {
     const { w } = montarPainel([]);
     const P = w.__cratosJuntada;
     checar(!!P.definirVisibilidadePartes && !!P.polosDaConfig,
       "o gancho expõe definirVisibilidadePartes e polosDaConfig");
-    const semCfg = P.polosDaConfig({});
-    checar(semCfg.ativo === true && semCfg.passivo === true,
-      "⛔ sem Preferência salva, o padrão é AMBOS os polos (não silencia a certidão)");
-    const vazio = P.polosDaConfig({ visibilidadePartes: [] });
-    checar(vazio.ativo === false && vazio.passivo === false,
-      "vazio explícito ([]) = não dá visibilidade a ninguém");
-    const soPassivo = P.polosDaConfig({ visibilidadePartes: ["Polo passivo"] });
-    checar(soPassivo.ativo === false && soPassivo.passivo === true, "só passivo é respeitado");
+    checar(P.polosDaConfig({}) === null,
+      "⛔ (1.10.0) sem escolha salva, NÃO há padrão: devolve null e quem chama pergunta");
+    checar(P.polosDaConfig({ visibilidadePartes: ["Polo ativo", "Polo passivo"] }) === null,
+      "⛔ (1.10.0) a antiga `visibilidadePartes` (dois polos de saída) não é mais lida");
+    const amb = P.polosDaConfig({ visibilidade: "ambos" });
+    const nen = P.polosDaConfig({ visibilidade: "nenhum" });
+    const soPassivo = P.polosDaConfig({ visibilidade: "passivo" });
+    checar(amb.ativo && amb.passivo && !nen.ativo && !nen.passivo && !soPassivo.ativo && soPassivo.passivo,
+      "as escolhas valem como escolhidas: ambos / nenhum / só passivo");
   }
 
   /* Ambos os polos: todas as partes × todos os documentos, visibilidade:true. */
