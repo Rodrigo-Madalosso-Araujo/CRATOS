@@ -2,6 +2,7 @@
 
 O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: estas correções sobre a 1.9.9, mais três ajustes achados no teste ao vivo de 30/11/2026 (marcados como tais nos itens C2 e A2). Nada de convênio ou funcionalidade nova.
 
+- **Pacote assinado pela Mozilla (AMO, distribuição não listada):** `cratos-1.10.0.xpi`, SHA-256 `b349e5526e5a8e97f159d91da9006079887160ac40cb3ec908ed1ccffff353eb`. O conteúdo confere arquivo por arquivo com o `src/` do commit. A única diferença é a pasta `META-INF/` da assinatura, além do `manifest.json` reformatado pela própria Mozilla, com o mesmo conteúdo JSON.
 - **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +603 / −157 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
 - **Testes:** 62 suítes / 1717 asserções, todas verdes (eram 57 / 1633). As cinco suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
 - **Scanners:** `addons-linter --self-hosted` 0 erros / 0 avisos / 0 notas (no `src/` e no `.xpi`); ESLint `no-unsanitized` sem achados.
