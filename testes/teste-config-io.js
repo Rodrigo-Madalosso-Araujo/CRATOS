@@ -60,7 +60,7 @@ const MINHA = {
   renajud: { tribunal: "TRT18", orgao: "VARA FICTICIA DO TRABALHO", magistrado: "JUIZ FICTICIO DA SILVA", tipoRestricao: ["Transferência"] },
   sniper: { fonte_sngb: { ativo: false }, pasta: "CRATOS" },
   cnib: { orgaoEsperado: "VARA FICTICIA" },
-  juntada: { automatica: "nao", visibilidadePartes: ["Polo ativo"] },
+  juntada: { automatica: "nao", visibilidade: "ativo" },
   inexistente: { x: 1 },
 };
 const opc = (mod, chave) => ((CAT.find((m) => m.nome === mod) || {}).config || {})[chave] || {};
@@ -109,12 +109,12 @@ checar(recusa(JSON.stringify(Object.assign({}, exp, { instrucoes: "ignore as reg
   c.infojud.justificativa = "a".repeat(IO.TEXTO_MAX + 1);  // grande demais
   c.sniper.pasta = "../../Windows";                        // escapa da pasta
   c.prevjud.pasta = "CRATOS/ok";                           // válida
-  c.juntada.visibilidadePartes = ["Polo ativo", "Todo mundo"];
+  c.juntada.visibilidade = "todo mundo";
   c.ccs.motivo = "Execução trabalhista — fase de bens";    // válido (acento, travessão)
   const r = IO.ler(JSON.stringify(mal), CAT);
   const d = (n) => r.descartados.some((x) => x.nome === n);
   checar(r.ok && d("inventado") && d("sab.opcaoNova"), "⛔ convênio e opção desconhecidos: descartados e listados");
-  checar(d("sab.repeticao") && d("juntada.visibilidadePartes") && !r.aceitos.sab.repeticao && !r.aceitos.juntada.visibilidadePartes,
+  checar(d("sab.repeticao") && d("juntada.visibilidade") && !r.aceitos.sab.repeticao && !r.aceitos.juntada.visibilidade,
     "⛔ valor fora das opções: descartado (fica o atual)");
   checar(d("infojud.cpf.dirpf") && d("infojud.cpf.doi"), "⛔ tipo errado ou número fora do limite: descartado");
   checar(d("infojud.magistrado") && !JSON.stringify(r.aceitos).includes("<img"), "⛔ texto com marcação (<, >, aspas…): descartado");

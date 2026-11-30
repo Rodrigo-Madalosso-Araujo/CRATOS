@@ -18,7 +18,95 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (13/11/2026 — 1.9.5 em construção (1.9.4 + transferência enviada): respostas do SAB/SISBAJUD, lote do dia, baixa por escolha, travessão nos PDFs, Convênios em uso, transferência enviada também se junta, correções do 1º lote real): 50 suítes, 1469 asserções
+### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
+
+>>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
+    ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
+    nova `visibilidade`; "Diagnóstico" ligado) e passam nas duas versões.
+    · nova `teste-sab-baixa-assistida.js` (15) — C2: a baixa clica em "Interromper", preenche a justificativa e
+      PARA; não clica em "Confirmar"; o marco nasce quando a situação muda; sem mudança em 10 min, para e diz que
+      nada foi interrompido se ninguém confirmou. 30/11 (achado no teste ao vivo): se a leitura da situação de
+      referência falha, tenta de novo; sem referência, para ANTES do "Interromper" (antes, a referência vazia
+      fazia a 1ª leitura boa contar como "mudou" → certidão de baixa sem interrupção). As 5 asserções novas
+      reprovam a 1.10.0 de 27/11.
+    · nova `teste-infojud-envio.js` (9) — A1: Preferência "Enviar os pedidos automaticamente" desligada de
+      fábrica; desligada, para antes do "Enviar" (faixa + overlay fora); ligada, envia; o único clique fica atrás
+      da Preferência.
+    · nova `teste-juntada-resumo.js` (12) — A2: resumo antes da minuta (tipo, anexos sigilosos, visibilidade);
+      sem escolha, nada marcado e "Criar minuta" travado; Cancelar não cria; a visibilidade aplicada é a
+      escolhida; escolha guardada vem marcada; juntada automática desligada; migração apaga a escolha antiga.
+    · nova `teste-opcoes-escolha.js` (8, 30/11) — a aba de Preferências aberta acompanha a escolha que o painel
+      guarda (visibilidade da juntada) e, ao salvar, escolha sem nada marcado NÃO apaga a guardada; sem escolha
+      em lugar nenhum, nada é inventado. 3 asserções reprovam a versão anterior (as outras 5 guardam o resto).
+    · nova `teste-homologacao-1-10-0.js` (17) — M5 (grampos só com o interruptor ligado, e entram ao ligar), M3
+      (aviso do movimento 11382 ao marcar o SAB), B4 (logs detalhados só com "Diagnóstico"), B2 (lockfile).
+    · `teste-sniper.js` (+6) — A1: início pela pessoa como padrão; certidão diz quem iniciou. As seções antigas
+      exercitam o início automático (ligado na config do harness).
+    · `teste-canp.js` (+2) — M1: só a chave `AUTH_TOKEN` (sessão e local), token cru; outra chave não é lida.
+    · `teste-primeiros-passos.js` (4a reescrita) — C1: sem update_url, sem botão, sem leitura; estrutura desligada.
+    · `teste-ccs-requisicao.js` — M3: chip do CCS desligado de fábrica.
+    · `teste-sab-respostas.js` (+3) — A2/J3: confirmação única do lote; cancelar não cria nada.
+      30/11 (teste ao vivo), +11 (reprovam a 1.10.0 de 27/11): na confirmação, caixa por processo (marcada) e
+      número como link para o processo; desmarcado fica de fora por inteiro (sem minuta, GIGS nem marca de
+      juntado) e aparece no relatório; assinatura assistida: fechar a janela segue para a próxima, "assinou e
+      fechou" conta como assinada, janela barrada ganha o botão "Abrir a minuta".
+    · `teste-juntada-anexos.js`, `teste-seguranca-html.js`, `teste-infojud-entrada-colheita.js`,
+      `teste-config-io.js`, `teste-painel-refazer.js` — visibilidade sem padrão, resumo escapado, juntada
+      automática desligada, chave nova `visibilidade`, marco da baixa do SAB após a confirmação da pessoa.
+    · `teste-cnib.js` — o harness liga "Diagnóstico" (a suíte usa o log como evidência).
+
+### Até a 1.9.9 (24/11/2026 — CENSEC com data final até ontem; para quando o formulário recusa um campo): 57 suítes, 1633 asserções
+
+>>> 1.9.9 (24/11): uma suíte nova, que reprova a 1.9.8.
+    · nova `teste-censec-ontem.js` (15): períodos prontos até ONTEM (N anos exatos; 29/02 e virada do ano);
+      Personalizado recusa data final = hoje; "Digite uma data válida" embaixo de um campo → a busca para na hora,
+      diz campo/valor/resposta e nada é buscado; fila de partes para na primeira recusa; Preferências com as datas
+      lado a lado, max = ontem na data final e salvar recusando hoje.
+    · `teste-censec-periodo.js`: "hoje" do teste passa a 24/11 (períodos até ontem); janela da conferência do campo
+      de data alargada (comentário novo no opcoes.js).
+    · periodo.js: o "agora" é reconhecido por getTime (não por instanceof Date) — vindo de outro contexto (vm,
+      outra aba), o instanceof falhava e a conta usava o relógio da máquina.
+
+### RODARAM na 1.9.8 (23/11/2026 — juntada em qualquer TRT, CENSEC com período/teto de 300/CANP, links no lote do SAB): 56 suítes, 1618 asserções
+
+>>> 1.9.8 (23/11): três suítes novas, que reprovam a 1.9.7.
+    · nova `teste-juntada-estrutura.js` (13): estrutura do documento lida dos `parametros` (TRT3 = 95; nenhum 62);
+      escolha pelo título / única padrão / para antes da minuta; sem "Documento Diverso" para antes (sem 115/"80");
+      número do processo com link no relatório do lote do SAB.
+    · nova `teste-censec-periodo.js` (32): CratosPeriodo (10/5/3/2/1 ano, personalizado, dividir); período no estado
+      e nas Preferências; CEP simulada com teto de 300 (79 atos; 700 → refinamento completo; 6.000 → parcial em 10
+      buscas); busca que não sai com o período falha; partes ato a ato com andamento; certidão (período, livro
+      "(Livro de Notas)", parcial nunca "foram encontrados 300", até 300 listados, "partes não obtidas", bloco CANP
+      ok/falhou/desligada, negativa só sem nada e com São Paulo resolvido); pedido à CANP pelo storage.
+    · nova `teste-canp.js` (18): grampo do Signo (token do app ou da sessão, central 8, período, paginação até 300,
+      token não sai da página); login com certificado (escolhe o único, nunca clica em Entrar; dois = não escolhe);
+      fluxo pedido → concluído → volta ao CENSEC; fundo e manifest.
+    · alteradas: `teste-censec-partes.js` (certidão recebe as partes prontas; "partes não obtidas"), `teste-juntada-anexos.js`
+      (sem reserva 115), `teste-sab-respostas.js` (PJe simulado responde `parametros`), `teste-nacionalizacao.js`
+      (permissão do Signo).
+
+>>> 1.9.7 (18/11): duas suítes novas, que reprovam a 1.9.6, e `teste-sniper.js` 100 → 105.
+    · nova `teste-nacionalizacao.js` (37): manifest com os 24 TRTs um por um (sem curinga amplo; demais permissões
+      iguais); `basePje` (só https://pje.trtN.jus.br, N de 1 a 24); partes no formato do TRT19 (ATIVO/PASSIVO/
+      TERCEIROS, 35 terceiros entram; chave desconhecida usa o polo da parte; sem polo = "indefinido", entra);
+      painel no TRT19 (terceiros e polo indefinido nascem desmarcados; aviso de polo); SAB abre no PJe do processo
+      (TRT19, TRT3, guardado TRT10; sem PJe = erro, nunca TRT18); disponibilidade com controle no PJe da aba;
+      X-XSRF-TOKEN em toda LEITURA do PJe (o TRT19 recusa GET sem ele: 400 "SJT-004") — captura, cálculo, SAB no
+      fundo e na página, juntada; sem token, o 400 é falha da captura; token nunca no storage.
+    · nova `teste-leitura-pagina.js` (22): o PJe simulado só aceita a chamada feita PELA PÁGINA (o fundo recebe
+      400 SJT-004, como no TRT19 ao vivo); fetchPagina (fetch da página → content.fetch → o de sempre); captura
+      lida pelo painel e mandada em bruto; "pje_ler" (só caminho do PJe; erro com status); lerNaAbaPje (recolhe e
+      apaga; aba muda = erro claro); cálculo e SAB do fundo pela aba. `harness-painel.js` guarda os ouvintes de
+      mensagem e aceita `fetchPagina` e `cookie`.
+    · nova `teste-certidao-partes.js` (18): "em face de" na abertura (partes iguais) ou por linha (diferentes),
+      nas famílias realizados e cancelamento (com nada a cancelar); item antigo sem partes sai como antes; nome
+      escapado; demais famílias e título intactos; diário (corte por convênio, janela de 6 h do despacho, partes
+      informadas pelo SNIPER mandam); despacho registrado antes do módulo.
+    · `teste-sniper.js`: harness com o mat-select "Pessoa Pesquisada" (estrutura lida em 18/11) e POST com as
+      pessoas marcadas; bloco 9 (só a parte marcada no CRATOS; "Desmarcar todas" nunca clicada; nenhuma marcada
+      na lista = não inicia; opção que não desmarca = não inicia; doc_partes divergente = certidão do que o SNIPER
+      recebeu + aviso; módulo recusa sem parte com documento). Padrão do harness: as duas partes marcadas no painel.
+    · `teste-disponibilidade.js`: o controle virou função da base (`medir(id, base)`); asserções iguais.
 
 >>> 1.9.4 (13/11, 2ª leva): nova `teste-convenios-uso.js` (33), que reprova a 1.9.3. Regra (SAB só nos TRTs 3, 10 e 18,
     mesmo com o config "ligado"; tribunal desconhecido não esconde; nada salvo = tudo ligado), o bloco das Preferências

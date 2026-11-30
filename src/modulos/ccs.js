@@ -49,9 +49,10 @@ function _ccsConfig(cfg) {
     motivo: String(c.motivo == null || c.motivo === "" ? "Execução trabalhista" : c.motivo).trim()
       || "Execução trabalhista",
     pasta: String(c.pasta || "CRATOS").replace(/[\\:*?"<>|]/g, "").trim() || "CRATOS",
-    /* Chip "CCS - aguardar resposta" depois do envio confirmado — LIGADO por padrão
-       (Rodrigo, 19/10). Só `{ ativo: false }` explícito desliga. */
-    chip: !(c.chipCcs && c.chipCcs.ativo === false),
+    /* Chip "CCS - aguardar resposta" depois do envio confirmado. Era LIGADO por padrão
+       (Rodrigo, 19/10); 1.10.0 (parecer da STI, M3; decisão do Rodrigo, 27/11): DESLIGADO
+       por padrão — só `{ ativo: true }` explícito liga, como os demais lançamentos. */
+    chip: !!(c.chipCcs && c.chipCcs.ativo === true),
   };
 }
 
@@ -233,7 +234,7 @@ if (typeof Registro !== "undefined") {
       },
       chipCcs: {
         tipo: "toggle",
-        padrao: { ativo: true },
+        padrao: { ativo: false },   // 1.10.0: desligado de fábrica (parecer da STI, M3)
         rotulo: 'Aplicar o chip "CCS - aguardar resposta" depois que a solicitação de detalhamento for enviada',
       },
       motivo: {

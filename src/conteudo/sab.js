@@ -109,8 +109,8 @@
       try { estAgora = await Store.get("sab_estado"); } catch (e) {}
       if (!estAgora || !estAgora.ativo) { clearInterval(timer); return; }
       try {
-        const resp = await fetch(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
-          { headers: { Accept: "application/json" } });
+        const resp = await CratosPje.fetchPagina(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
+          { headers: CratosPje.cabecalhosLeitura(_xsrfDoCookie()) });
         if (!resp.ok) return;
         const det = await resp.json();
         const situacao = String(det.situacao || "").toUpperCase();
@@ -164,21 +164,39 @@
     }, 2000);
   }
 
-  // ── BAIXA automática ──────────────────────────────────────────────────────
-  // Clica Interromper -> preenche justificativa fixa -> Confirma -> monitora a
-  // situação mudar -> gera certidão de baixa e fecha a aba. Só age em determinação
-  // aberta pelo CRATOS com operacao "baixa" (trava via sab_estado).
+  // ── BAIXA assistida ───────────────────────────────────────────────────────
+  // Clica Interromper -> preenche a justificativa -> PARA com o diálogo aberto.
+  // O "Confirmar" é da pessoa (1.10.0, parecer da STI de 27/11/2026, item C2:
+  // interromper a ordem de bloqueio é ato, e ato é sempre humano). Depois do
+  // clique dela, monitora a situação mudar -> gera a certidão e fecha a aba.
+  // Só age em determinação aberta pelo CRATOS com operacao "baixa" (trava via sab_estado).
   async function executarBaixaAutomatica(idDeterminacao, est) {
     const base = location.origin;
-    console.log("CRATOS/SAB baixa: iniciando interrupção automática de", idDeterminacao);
+    console.log("CRATOS/SAB baixa: preparando a interrupção de", idDeterminacao);
 
     // Baseline da situação (não dependemos de saber a string "interrompida").
+    /* 1.10.0 (teste ao vivo, 30/11/2026): até a 1.9.9, se esta leitura falhasse a
+       referência ficava vazia, e a primeira leitura boa do monitoramento contava como
+       "mudou" — certidão de baixa sem interrupção nenhuma (regra de ferro). Agora:
+       até 3 tentativas; sem a referência, o CRATOS para ANTES do "Interromper". */
+    const lerSituacao = async () => {
+      try {
+        const r = await CratosPje.fetchPagina(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
+          { headers: CratosPje.cabecalhosLeitura(_xsrfDoCookie()) });
+        if (!r.ok) return "";
+        return String((await r.json()).situacao || "").toUpperCase();
+      } catch (e) { return ""; }
+    };
     let situacaoInicial = "";
-    try {
-      const r = await fetch(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
-        { headers: { Accept: "application/json" } });
-      if (r.ok) situacaoInicial = String((await r.json()).situacao || "").toUpperCase();
-    } catch (e) { /* segue */ }
+    for (let i = 0; i < 3 && !situacaoInicial; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 2000));
+      situacaoInicial = await lerSituacao();
+    }
+    if (!situacaoInicial) {
+      return CratosFaixa.parar("sab", "não consegui ler a situação da determinação no SAB. "
+        + "Nada foi feito: sem essa leitura eu não teria como saber se a interrupção foi "
+        + "confirmada. Faça a baixa à mão.");
+    }
 
     // 1) Botão "Interromper" (mat-fab flutuante).
     const btn = await _esperarElemento(
@@ -189,7 +207,7 @@
     }
     btn.click();
 
-    // 2) Justificativa no popup + Confirmar.
+    // 2) Justificativa no popup. O "Confirmar" fica para a pessoa.
     const escopoPopup = "mat-dialog-container, .cdk-overlay-container, .mat-dialog-container";
     const ta = await _esperarElemento(
       () => document.querySelector("textarea.dialogo-textarea") ||
@@ -204,34 +222,40 @@
       () => _acharPorTexto(["Confirmar"], escopoPopup), 8000);
     if (!btnConfirmar) {
       return CratosFaixa.parar("sab", "preenchi a justificativa mas não achei o 'Confirmar' do "
-        + "pop-up. A interrupção NÃO foi confirmada — confirme à mão.");
+        + "pop-up. A interrupção NÃO foi confirmada — confira e confirme à mão.");
     }
-    await Store.marco("SAB", est.numProcesso, "o CRATOS confirmou a interrupção da determinação no SAB");   // 1.9.3
-    btnConfirmar.click();
-    console.log("CRATOS/SAB baixa: interrupção confirmada; aguardando mudança de situação.");
+    /* 1.10.0 (C2): o CRATOS NÃO clica em "Confirmar". */
+    CratosFaixa.alertar("sab", "a justificativa está preenchida. Confira a determinação e o texto "
+      + "e clique em CONFIRMAR para interromper — a interrupção é sua. Depois disso eu gero a "
+      + "certidão e sigo sozinho.");
+    console.log("CRATOS/SAB baixa: aguardando a pessoa confirmar a interrupção.");
 
     // 3) Monitora a situação mudar em relação ao baseline -> conclui.
     const t0 = Date.now();
-    const TIMEOUT_MS = 90 * 1000;
+    const TIMEOUT_MS = 10 * 60 * 1000;   // a pessoa confere com calma
     const timer = setInterval(async () => {
       if (Date.now() - t0 > TIMEOUT_MS) {
         clearInterval(timer);
-        return CratosFaixa.parar("sab", "confirmei a interrupção, mas o SAB não mudou a situação da "
-          + "determinação em 90 segundos. Confira a situação dela na tela — pode "
-          + "ter dado certo e demorado.", { enviado: true });
+        return CratosFaixa.parar("sab", "a situação da determinação não mudou em 10 minutos: a "
+          + "interrupção não foi confirmada, ou o SAB demorou.", {
+            cauda: "Se você clicou em Confirmar, confira a situação na tela antes de repetir. "
+              + "Se não clicou, nada foi interrompido." });
       }
       let estAgora = null;
       try { estAgora = await Store.get("sab_estado"); } catch (e) {}
       if (!estAgora || !estAgora.ativo) { clearInterval(timer); return; }
       try {
-        const r = await fetch(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
-          { headers: { Accept: "application/json" } });
+        const r = await CratosPje.fetchPagina(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
+          { headers: CratosPje.cabecalhosLeitura(_xsrfDoCookie()) });
         if (!r.ok) return;
         const det = await r.json();
         const s = String(det.situacao || "").toUpperCase();
         if (s && s !== situacaoInicial) {
           clearInterval(timer);
           console.log("CRATOS/SAB baixa: situação", situacaoInicial, "->", s, "(baixada).");
+          /* 1.9.3 → 1.10.0: o marco contra refazer nasce quando a interrupção
+             (confirmada pela pessoa) aparece no SAB. */
+          await Store.marco("SAB", est.numProcesso, "a interrupção da determinação foi confirmada no SAB");
           await concluirSab(est, det);
         }
       } catch (e) { /* tenta de novo */ }
@@ -515,7 +539,7 @@
     /* O corpo que a tela do PJe manda é um objeto HttpHeaders do Angular
        serializado por engano — os parâmetros vão todos na query string. Mandamos
        o mesmo formato de propósito: é o que se sabe que o servidor aceita. */
-    const r = await fetch(url, {
+    const r = await CratosPje.fetchPagina(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -762,6 +786,7 @@
     marcarTodasAsPartes, injetarBotaoMarcarPartes,
     iniciarAutoConclusao, concluirSab,
     mostrarPopupConfirmacao,   // 1.5.5: teste de escape do popup
+    executarBaixaAutomatica,   // 1.10.0: a baixa para antes do "Confirmar" (C2)
   };
 
 })();

@@ -90,7 +90,14 @@ async function abrir(op) {
   checar(await espera(() => /2 convênio\(s\): 2 concluído\(s\)/.test(p.textContent), 10000), "⛔ a fila anda sozinha até o fim (automático e interativo)");
   checar(await espera(() => !!p.querySelector("[data-cert-auto]"), 3000), "no fim, oferece \"Criar no processo\"");
   p.querySelector("[data-cert-auto]").click();
-  checar(await espera(() => /modo de demonstração: nada é juntado/.test(p.textContent), 3000), "⛔ \"Criar no processo\" só avisa que é demonstração");
+  /* 1.99.2 (1.10.0, A2): antes de criar, o resumo com a visibilidade, sem padrão. */
+  checar(await espera(() => !!a.r.querySelector("#cx-resumo-juntada"), 3000), "(1.10.0) \"Criar no processo\" mostra antes o resumo da minuta");
+  { const rz = a.r.querySelector("#cx-resumo-juntada");
+    const amb = rz && rz.querySelector('input[name="cx-vis"][value="ambos"]');
+    if (amb) { amb.checked = true; amb.dispatchEvent(new a.w.Event("change", { bubbles: true })); if (amb.onchange) amb.onchange(); }
+    const criar = rz && rz.querySelector("#cx-resumo-criar");
+    if (criar) criar.click(); }
+  checar(await espera(() => /modo de demonstração: nada é juntado/.test(p.textContent + " " + ((a.r.querySelector("#cx-resumo-area") || {}).textContent || "")), 3000), "⛔ \"Criar no processo\" só avisa que é demonstração");
   a.P.irAba("coletar");
   a.r.getElementById("cx-coletar-ccs").click();
   checar(await espera(() => /Requisição 2026000123/.test(a.r.getElementById("cx-ccs-status").textContent), 4000), "Coletar CCS devolve uma resposta fictícia");

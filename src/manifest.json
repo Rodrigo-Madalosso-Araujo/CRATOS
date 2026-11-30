@@ -1,13 +1,12 @@
 {
   "manifest_version": 2,
   "name": "CRATOS",
-  "version": "1.99.1",
+  "version": "1.99.2",
   "description": "Captura dados do processo no PJe e automatiza parcialmente a execução de convênios (consultas e registro) para o processo em tela. Quem confirma, assina e envia é sempre você.",
   "browser_specific_settings": {
     "gecko": {
       "id": "cratos@trt18.local",
       "strict_min_version": "140.0",
-      "update_url": "https://raw.githubusercontent.com/Rodrigo-Madalosso-Araujo/CRATOS/main/updates.json",
       "data_collection_permissions": {
         "required": [
           "none"
@@ -29,11 +28,35 @@
     "storage",
     "tabs",
     "downloads",
-    "https://*.trt18.jus.br/*",
+    "https://pje.trt1.jus.br/*",
+    "https://pje.trt2.jus.br/*",
+    "https://pje.trt3.jus.br/*",
+    "https://pje.trt4.jus.br/*",
+    "https://pje.trt5.jus.br/*",
+    "https://pje.trt6.jus.br/*",
+    "https://pje.trt7.jus.br/*",
+    "https://pje.trt8.jus.br/*",
+    "https://pje.trt9.jus.br/*",
+    "https://pje.trt10.jus.br/*",
+    "https://pje.trt11.jus.br/*",
+    "https://pje.trt12.jus.br/*",
+    "https://pje.trt13.jus.br/*",
+    "https://pje.trt14.jus.br/*",
+    "https://pje.trt15.jus.br/*",
+    "https://pje.trt16.jus.br/*",
+    "https://pje.trt17.jus.br/*",
+    "https://pje.trt18.jus.br/*",
+    "https://pje.trt19.jus.br/*",
+    "https://pje.trt20.jus.br/*",
+    "https://pje.trt21.jus.br/*",
+    "https://pje.trt22.jus.br/*",
+    "https://pje.trt23.jus.br/*",
+    "https://pje.trt24.jus.br/*",
     "https://*.receita.fazenda.gov.br/*",
     "https://renajud.pdpj.jus.br/*",
     "https://indisponibilidade.onr.org.br/*",
     "https://*.censec.org.br/*",
+    "https://www.signo.org.br/*",
     "https://serasa-judicial.serasaexperian.com.br/*",
     "https://www3.bcb.gov.br/*",
     "https://sniper.pdpj.jus.br/*",
@@ -52,6 +75,7 @@
       "modulos/sab.js",
       "modulos/renajud.js",
       "modulos/cnib.js",
+      "comum/periodo.js",
       "modulos/censec.js",
       "modulos/serasajud.js",
       "modulos/ccs.js",
@@ -70,7 +94,30 @@
   "content_scripts": [
     {
       "matches": [
-        "https://pje.trt18.jus.br/*"
+        "https://pje.trt1.jus.br/*",
+        "https://pje.trt2.jus.br/*",
+        "https://pje.trt3.jus.br/*",
+        "https://pje.trt4.jus.br/*",
+        "https://pje.trt5.jus.br/*",
+        "https://pje.trt6.jus.br/*",
+        "https://pje.trt7.jus.br/*",
+        "https://pje.trt8.jus.br/*",
+        "https://pje.trt9.jus.br/*",
+        "https://pje.trt10.jus.br/*",
+        "https://pje.trt11.jus.br/*",
+        "https://pje.trt12.jus.br/*",
+        "https://pje.trt13.jus.br/*",
+        "https://pje.trt14.jus.br/*",
+        "https://pje.trt15.jus.br/*",
+        "https://pje.trt16.jus.br/*",
+        "https://pje.trt17.jus.br/*",
+        "https://pje.trt18.jus.br/*",
+        "https://pje.trt19.jus.br/*",
+        "https://pje.trt20.jus.br/*",
+        "https://pje.trt21.jus.br/*",
+        "https://pje.trt22.jus.br/*",
+        "https://pje.trt23.jus.br/*",
+        "https://pje.trt24.jus.br/*"
       ],
       "js": [
         "comum/storage.js",
@@ -88,7 +135,30 @@
     },
     {
       "matches": [
-        "https://pje.trt18.jus.br/sab/*"
+        "https://pje.trt1.jus.br/sab/*",
+        "https://pje.trt2.jus.br/sab/*",
+        "https://pje.trt3.jus.br/sab/*",
+        "https://pje.trt4.jus.br/sab/*",
+        "https://pje.trt5.jus.br/sab/*",
+        "https://pje.trt6.jus.br/sab/*",
+        "https://pje.trt7.jus.br/sab/*",
+        "https://pje.trt8.jus.br/sab/*",
+        "https://pje.trt9.jus.br/sab/*",
+        "https://pje.trt10.jus.br/sab/*",
+        "https://pje.trt11.jus.br/sab/*",
+        "https://pje.trt12.jus.br/sab/*",
+        "https://pje.trt13.jus.br/sab/*",
+        "https://pje.trt14.jus.br/sab/*",
+        "https://pje.trt15.jus.br/sab/*",
+        "https://pje.trt16.jus.br/sab/*",
+        "https://pje.trt17.jus.br/sab/*",
+        "https://pje.trt18.jus.br/sab/*",
+        "https://pje.trt19.jus.br/sab/*",
+        "https://pje.trt20.jus.br/sab/*",
+        "https://pje.trt21.jus.br/sab/*",
+        "https://pje.trt22.jus.br/sab/*",
+        "https://pje.trt23.jus.br/sab/*",
+        "https://pje.trt24.jus.br/sab/*"
       ],
       "js": [
         "comum/storage.js",
@@ -144,7 +214,21 @@
         "comum/storage.js",
         "comum/relatorio.js",
         "comum/faixa.js",
+        "comum/periodo.js",
         "conteudo/censec.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.signo.org.br/*"
+      ],
+      "js": [
+        "comum/storage.js",
+        "comum/relatorio.js",
+        "comum/faixa.js",
+        "comum/periodo.js",
+        "conteudo/signo.js"
       ],
       "run_at": "document_idle"
     },
@@ -237,6 +321,7 @@
     "icones/cratos-96.png",
     "icones/cratos-128.png",
     "conteudo/censec-api.js",
+    "conteudo/signo-api.js",
     "conteudo/serasajud-api.js",
     "conteudo/renajud-api.js",
     "conteudo/ecac-grampo.js",

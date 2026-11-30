@@ -143,6 +143,10 @@
     try { u = new URL(String(url), location.href); } catch (e) { return resp({ mensagem: "endereço inválido" }, 400); }
     const c = u.pathname;
     await espera(250);
+    /* 1.99.2: desde a 1.9.7 o painel lê o processo e as partes pela página; aqui, o
+       JSON bruto é de mentira e o "fundo" fictício devolve o processo de demonstração. */
+    const mProc = c.match(/\/pje-comum-api\/api\/processos\/id\/(\d+)(\/partes)?$/);
+    if (mProc) return resp(mProc[2] ? {} : { id: Number(mProc[1]) });
     if (c.endsWith("/sab-api/api/processos")) return resp({ resultado: [{ id: 900, numero: DIG, idPJe: 1 }] });
     if (c.endsWith("/sab-api/api/determinacoes")) {
       return resp({ resultado: [{ id: 43999, situacao: "EM_PROCESSAMENTO", processo: { id: 900, numero: DIG, idPJe: 1 }, ultimaSituacao: { ocorridoEm: DIAS(30) } }], pagina: 1, qtdPaginas: 1 });

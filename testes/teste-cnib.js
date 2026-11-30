@@ -214,6 +214,9 @@ async function rodar(cenario) {
     runtime: { sendMessage: async () => ({ ok: true }) },
   };
   guardado["cratos:cnib_estado"] = cenario.estado;
+  /* 1.10.0 (B4): os logs detalhados só saem com a Preferência de diagnóstico ligada —
+     e esta suíte usa o log como evidência do passo a passo. */
+  guardado["cratos:config"] = { diagnostico: { logsDetalhados: { ativo: true } } };
 
   const registros = [];
   for (const m of ["log", "warn", "error"]) {
@@ -342,4 +345,4 @@ const ESTADO_BASE = {
   for (const f of falhas) console.log("  ✗", f);
   console.log(`\n${oks.length} passaram, ${falhas.length} falharam`);
   process.exit(falhas.length ? 1 : 0);
-})();
+})();

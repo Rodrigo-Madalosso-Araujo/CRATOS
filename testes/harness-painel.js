@@ -18,8 +18,8 @@ function montarPainel(SRC, opcoes) {
   const listeners = [];
   const dispara = (changes) => { listeners.slice().forEach((l) => { try { l(changes, "local"); } catch (e) { /* nada */ } }); };
   const msgs = [];
-  const ouvintesAba = [];   // 2.0: mensagens do fundo para a aba (ex.: o atalho)
   const respostas = {};
+  const ouvintesMsg = [];
   w.browser = {
     storage: {
       local: {
@@ -48,7 +48,7 @@ function montarPainel(SRC, opcoes) {
     runtime: {
       getURL: (p) => p,
       getManifest: () => ({ version: op.versao || "1.9.0" }),
-      onMessage: { addListener: (fn) => ouvintesAba.push(fn), removeListener: () => {} },
+      onMessage: { addListener: (fn) => ouvintesMsg.push(fn), removeListener: () => {} },   // 1.9.7: guardados; 2.0: enviarAba os usa
       sendMessage: async (msg) => {
         if (!msg) return { ok: true };
         msgs.push(JSON.parse(JSON.stringify(msg)));
@@ -75,6 +75,12 @@ function montarPainel(SRC, opcoes) {
     if (fs.existsSync(f)) w.eval(fs.readFileSync(f, "utf8"));
   }
   if (op.fetch) w.fetch = op.fetch;
+  /* 1.99.2: desde a 1.9.7 a captura lê processo e partes PELA PÁGINA antes de falar com
+     o fundo. Sem fetch no cenário, uma página que responde vazio deixa a captura seguir
+     (quem decide o processo é o "fundo" simulado, como antes). */
+  else if (!op.fetchPagina) w.fetch = async (url) => ({ ok: true, status: 200, json: async () => (/\/partes$/.test(String(url)) ? {} : {}) });
+  if (op.fetchPagina) w.wrappedJSObject = { fetch: op.fetchPagina };      // 1.9.7: o fetch DA PÁGINA
+  if (op.cookie) w.document.cookie = op.cookie;
   w.eval(fs.readFileSync(path.join(SRC, "conteudo", "painel.js"), "utf8"));
   /* 2.0: o painel mora num shadow DOM aberto. `r` é a raiz onde procurar os
      elementos do PAINEL; `d` continua sendo a página (PJe). */
@@ -82,10 +88,10 @@ function montarPainel(SRC, opcoes) {
   const r = (P && P.raiz) || w.document;
   /* entrega uma mensagem "do fundo" aos ouvintes da aba; devolve a 1ª resposta */
   const enviarAba = async (msg) => {
-    for (const fn of ouvintesAba) { const x = fn(msg, {}); if (x !== undefined) return x; }
+    for (const fn of ouvintesMsg) { const x = fn(msg, {}); if (x !== undefined) return x; }
     return undefined;
   };
-  return { w, d: w.document, r, mem, msgs, respostas, P, enviarAba };
+  return { w, d: w.document, r, mem, msgs, respostas, ouvintesMsg, P, enviarAba };
 }
 
 module.exports = { montarPainel };

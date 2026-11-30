@@ -40,6 +40,31 @@ if (typeof globalThis.CRATOS_NS === "undefined") {
     return (await this.get("extensao_ligada")) !== false;
   },
 
+  /* 1.10.0 (parecer da STI, M5) — os GRAMPOS (scripts que leem as respostas da página
+     do convênio) só entram com a extensão LIGADA. Até a 1.9.9, cinco deles entravam em
+     todo carregamento, mesmo com o interruptor em "Desligado" — e desligar não servia de
+     "modo de segurança" se um site oficial parasse de funcionar. Agora: confere o
+     interruptor antes de injetar e, se estiver desligado, espera ele ser LIGADO (sem
+     precisar recarregar a aba). Injeta uma vez só por página. Ligado, nada muda. */
+  quandoLigada(injetar) {
+    let feito = false;
+    const tentar = async () => {
+      if (feito) return;
+      let ok = false;
+      try { ok = await this.ligada(); } catch (e) { ok = false; }
+      if (!ok || feito) return;
+      feito = true;
+      try { injetar(); } catch (e) { /* o injetor registra a própria falha */ }
+    };
+    tentar();
+    try {
+      const chave = this._k("extensao_ligada");
+      browser.storage.onChanged.addListener((mud) => {
+        if (!feito && mud && Object.prototype.hasOwnProperty.call(mud, chave)) tentar();
+      });
+    } catch (e) { /* sem onChanged: vale o que foi decidido no carregamento */ }
+  },
+
   /* MARCO IRREVERSÍVEL (1.9.3). Gravado pelo convênio no ponto a partir do qual o
      pedido PODE ter chegado ao sistema: o CRATOS vai clicar em enviar, ou entregou o
      formulário pronto para a confirmação do usuário. O painel lê para decidir o
@@ -85,6 +110,40 @@ if (typeof globalThis.CRATOS_NS === "undefined") {
   if (typeof module !== "undefined") { module.exports = { Store, CHAVES, CRATOS_NS }; }
 
 } // fim do guard de idempotência
+
+/* ═══ LOGS DETALHADOS SÓ SOB DEMANDA (1.10.0, parecer da STI, B4) ═══════════════
+ * O CRATOS escreve no console do navegador o passo a passo de cada convênio (com
+ * número de processo e endereços; nomes já saem mascarados pelo CratosMascara).
+ * Isso ajuda a investigar problema de campo, mas não precisa ficar ligado sempre.
+ * Agora `console.log` e `console.debug` só escrevem com a Preferência "Diagnóstico →
+ * Registrar mensagens detalhadas" LIGADA (desligada de fábrica). Avisos e erros
+ * (`console.warn`/`console.error`) continuam sempre.
+ * Só vale em contexto de extensão com página (content script, fundo, Preferências):
+ * fora disso (testes em Node) não toca em nada. Melhor-esforço: se o console não
+ * aceitar a troca, os logs seguem como antes. */
+if (typeof globalThis.__cratosLogs === "undefined" && typeof document !== "undefined" &&
+    typeof browser !== "undefined" && browser && browser.storage && browser.storage.local) {
+  globalThis.__cratosLogs = { ligado: false };
+  try {
+    const estado = globalThis.__cratosLogs;
+    const c = globalThis.console;
+    const origLog = c.log, origDebug = c.debug;
+    c.log = function () { if (estado.ligado) return origLog.apply(c, arguments); };
+    c.debug = function () { if (estado.ligado) return origDebug.apply(c, arguments); };
+    const ler = async () => {
+      try {
+        const r = await browser.storage.local.get("cratos:config");
+        const cfg = (r && r["cratos:config"]) || {};
+        const t = cfg.diagnostico && cfg.diagnostico.logsDetalhados;
+        estado.ligado = !!(t && t.ativo === true);
+      } catch (e) { /* fica como está */ }
+    };
+    ler();
+    try {
+      browser.storage.onChanged.addListener((mud) => { if (mud && Object.prototype.hasOwnProperty.call(mud, "cratos:config")) ler(); });
+    } catch (e) { /* sem onChanged: vale a leitura inicial */ }
+  } catch (e) { /* console imutável: logs seguem como antes */ }
+}
 
 /* ═══ CratosHTML — montagem SEGURA de HTML (1.5.5) ════════════════════════════
  * Endurecimento pedido na análise da Divisão de Segurança Cibernética (chamado
@@ -173,4 +232,70 @@ if (typeof globalThis.CratosMascara === "undefined") {
       return x ? "…" + x.slice(-2) : "(sem documento)";
     },
   };
+}
+
+/* ═══ CratosPje — o cabeçalho das LEITURAS no PJe (1.9.7) ═════════════════════
+ * O PJe do TRT19 recusa GET sem o X-XSRF-TOKEN ("SJT-004 — Token de autenticação
+ * não informado", HTTP 400; console do Rodrigo, 18/11). O próprio PJe manda esse
+ * cabeçalho em toda chamada, com o valor do cookie Xsrf-Token. O TRT18 ainda aceita
+ * leitura só com o cookie — mas o CRATOS passa a fazer como o PJe, em todo lugar.
+ * Na página, o valor vem do cookie, lido na hora; no fundo (que não vê o cookie da
+ * página), vem do painel e fica só em memória. Nunca vai para o storage. */
+if (!globalThis.CratosPje) {
+  const xsrfDaPagina = () => {
+    try {
+      const c = String((typeof document !== "undefined" && document.cookie) || "").split(";")
+        .map((x) => x.trim()).find((x) => x.toLowerCase().startsWith("xsrf-token="));
+      return c ? c.split("=").slice(1).join("=") : "";
+    } catch (e) { return ""; }
+  };
+  const cabecalhosLeitura = (xsrfBruto) => {
+    const h = { Accept: "application/json" };
+    let v = "";
+    try { v = decodeURIComponent(String(xsrfBruto || "")); } catch (e) { v = String(xsrfBruto || ""); }
+    if (v) h["X-XSRF-TOKEN"] = v;
+    return h;
+  };
+  /* 1.9.7 (2ª correção, 18/11): a chamada ao PJe tem de SAIR DA PÁGINA. No TRT19 o
+     cookie de sessão (access_token) não vai em requisição feita pelo fundo da
+     extensão (a aba Rede mostrou: X-XSRF-TOKEN presente, Cookie ausente → 400
+     SJT-004). No content script, o `fetch` comum é o da extensão; o `content.fetch`
+     (Firefox) é o da página — igual ao teste no console, com cookie e origem do PJe.
+     A resposta volta embrulhada: o corpo é lido como TEXTO e convertido aqui (objeto
+     criado na página não atravessa direito para o script da extensão). */
+  /* 2ª tentativa (18/11, ao vivo): o `content.fetch` ainda saiu SEM o cookie (a aba Rede
+     mostrou o pedido no Inspecionar da extensão, não na aba do PJe). Agora a chamada usa
+     o `fetch` DA PRÓPRIA PÁGINA, via `window.wrappedJSObject` — o mesmo objeto do console
+     do F12 — com as opções clonadas para o escopo da página (cloneInto). Ordem: página
+     (wrappedJSObject) → content.fetch → fetch da extensão. O caminho usado vai ao console
+     da aba, uma vez, para o diagnóstico. */
+  let _avisouCaminho = false;
+  const fetchPagina = async (url, opcoes) => {
+    let f = null, alvo = null, via = "fetch da extensão";
+    const emPagina = typeof location !== "undefined" && location.protocol === "https:";
+    if (emPagina) {
+      try {
+        const w = typeof window !== "undefined" && window.wrappedJSObject;
+        if (w && typeof w.fetch === "function") { f = w.fetch; alvo = w; via = "fetch da página (wrappedJSObject)"; }
+      } catch (e) { /* nada */ }
+      if (!f) {
+        try { if (typeof content !== "undefined" && content && typeof content.fetch === "function") { f = content.fetch; alvo = content; via = "content.fetch"; } } catch (e) { /* nada */ }
+      }
+    }
+    if (!_avisouCaminho && emPagina) { _avisouCaminho = true; try { console.info("CRATOS: leituras do PJe por", via); } catch (e) { /* nada */ } }
+    if (!f) return fetch(url, opcoes);      // fora de página (fundo, testes): o fetch de sempre
+    let o = opcoes;
+    try { if (opcoes && typeof cloneInto === "function") o = cloneInto(opcoes, typeof window !== "undefined" ? window : alvo); } catch (e) { o = opcoes; }
+    const r = await f.call(alvo, String(url), o);
+    return {
+      ok: !!r.ok,
+      status: Number(r.status),
+      statusText: String(r.statusText || ""),
+      text: async () => String(await r.text()),
+      json: async () => JSON.parse(String(await r.text())),
+      arrayBuffer: async () => new Uint8Array(await r.arrayBuffer()).slice().buffer,
+    };
+  };
+  globalThis.CratosPje = Object.freeze({ xsrfDaPagina, cabecalhosLeitura, fetchPagina });
+  if (typeof module !== "undefined" && module.exports) module.exports.CratosPje = globalThis.CratosPje;
 }

@@ -232,7 +232,9 @@ const progresso = (w, id) => { const el = (w.__cratosPainel.raiz || w.document).
       return m >= 0 && c >= 0 && m < c;
     };
     const casos = [
-      ["sab.js", /Store\.marco\("SAB", est\.numProcesso, "o CRATOS confirmou a interrupção/, /btnConfirmar\.click\(\)/, "SAB (baixa): antes de confirmar a interrupção"],
+      /* 1.10.0 (parecer da STI, C2): o "Confirmar" da interrupção é da pessoa; o marco nasce
+         quando a interrupção aparece no SAB, antes da certidão. */
+      ["sab.js", /Store\.marco\("SAB", est\.numProcesso, "a interrupção da determinação foi confirmada no SAB"\)/, /await concluirSab\(est, det\);/, "SAB (baixa, 1.10.0): quando a interrupção confirmada pela pessoa aparece no SAB, antes da certidão"],
       ["sab.js", /Store\.marco\("SAB", est\.numProcesso, `a minuta da determinação/, /monitorando conclusão da determinação/, "SAB (inclusão): assim que a minuta existe"],
       ["renajud.js", /Store\.marco\("RENAJUD"/, /await clicar\("button", "Inserir"\)/, "RENAJUD: antes do \"Inserir\" (a confirmação é sua)"],
       ["cnib.js", /Store\.marco\("CNIB", est\.numProcesso, "a ordem foi preparada/, /ordem PREPARADA/, "CNIB (inclusão): ao entregar a ordem preparada"],

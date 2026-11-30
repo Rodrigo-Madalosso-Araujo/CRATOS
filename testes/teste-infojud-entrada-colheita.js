@@ -309,7 +309,7 @@ function montarEcac(url, opts) {
   let mod = "";
   try { mod = fs.readFileSync(path.join(SRC, "modulos", "juntada.js"), "utf8"); } catch (e) {}
   checar(!!mod, "existe modulos/juntada.js (o lugar próprio da Preferência da juntada)");
-  checar(/padrao: "sim"/.test(mod), "a Preferência nasce ligada (decisão de 20/08)");
+  checar(/automatica: \{[\s\S]*?padrao: "nao"/.test(mod), "(1.10.0, parecer da STI, A2) a Preferência nasce DESLIGADA");
   checar(/tipo: "aviso"/.test(mod) && /assina direto/.test(mod),
     "as Preferências avisam que aqui não há diálogo de confirmação ao assinar");
   const man = JSON.parse(fs.readFileSync(path.join(SRC, "manifest.json"), "utf8"));

@@ -136,6 +136,25 @@
       // campos soltos (vara, tipoProcesso, etc.)
       const campo = document.createElement("div");
       campo.className = "campo";
+      /* 1.9.9 — campos com a mesma "linha" ficam lado a lado (datas do
+         Personalizado do CENSEC). Só muda a moldura: os data-chave/data-tipo
+         são os mesmos, então salvar() não percebe diferença. */
+      if (esp.linha) {
+        let faixa = div.lastElementChild;
+        if (!(faixa && faixa.classList.contains("linha-campos") && faixa.dataset.linha === esp.linha)) {
+          faixa = document.createElement("div");
+          faixa.className = "linha-campos";
+          faixa.dataset.linha = esp.linha;
+          div.appendChild(faixa);
+          if (esp.linhaNota) {
+            const n = document.createElement("div");
+            n.className = "nota linha-nota";
+            n.textContent = esp.linhaNota;
+            faixa.appendChild(n);
+          }
+        }
+        faixa.insertBefore(campo, faixa.querySelector(".linha-nota"));
+      }
       const valor = cfgMod[chave] ?? esp.padrao;
       /* 1.9.2 — lista lida da tela + nota explicativa do campo */
       cfgModAtual = cfgMod;
@@ -201,7 +220,7 @@
         n.textContent = esp.nota;
         campo.appendChild(n);
       }
-      div.appendChild(campo);
+      if (!esp.linha) div.appendChild(campo);
     }
     alvo.appendChild(div);
   }
@@ -283,6 +302,26 @@
         (atual && !k.newValue.opcoes.some((o) => o.valor === atual) ? " A escolha salva não está nesta lista: escolha de novo." : "");
     });
   } catch (e) { /* nada */ }
+
+  /* 1.10.0 (30/11): escolha gravada FORA desta aba (o painel guarda a visibilidade da
+     juntada) aparece marcada aqui na hora — a aba aberta não fica mostrando o velho. */
+  try {
+    browser.storage.onChanged.addListener((mud) => {
+      const k = mud[CRATOS_NS + CHAVES.config];
+      if (!k || !k.newValue) return;
+      for (const divMod of document.querySelectorAll(".modulo")) {
+        const nome = divMod.dataset.modulo;
+        const novo = k.newValue[nome] || {};
+        const velho = (k.oldValue && k.oldValue[nome]) || {};
+        for (const el of divMod.querySelectorAll('[data-tipo="escolha"]')) {
+          if (el.closest(".grupo")) continue;
+          const v = novo[el.dataset.chave];
+          if (v == null || v === velho[el.dataset.chave]) continue;
+          for (const r of el.querySelectorAll("input[type=radio]")) r.checked = r.value === v;
+        }
+      }
+    });
+  } catch (e) { /* nada */ }
   renderSobre();
 
   /* ═══ CARTÃO "SOBRE O CRATOS" ═══
@@ -327,11 +366,10 @@
         "são apagados, e o que sobrar é apagado quando o Firefox abre. Nada é enviado para servidor " +
         "do CRATOS — ele não tem servidor, nem telemetria. As requisições são as mesmas que você " +
         "faria à mão, nos sistemas oficiais."],
-      ["Atualizações", html`Automáticas, pelo próprio Firefox: ele consulta, cerca de uma vez por dia, a lista de
-        versões publicada no repositório do CRATOS no GitHub e baixa a versão nova assinada. Nessa consulta
-        não vai nenhum dado de processo. O botão abaixo consulta essa mesma lista na hora.
-        <div style="margin-top:8px"><button class="botao-novidades" id="procurar-atualizacao" type="button">Procurar atualização</button></div>
-        <div id="atualizacao-status" style="margin-top:6px;color:#b0b0b0">Instalar uma versão nova reinicia o CRATOS: use quando não houver convênio rodando.</div>`],
+      /* 1.10.0 (parecer da STI, C1): sem atualização automática até haver repositório oficial. */
+      ["Atualizações", html`Desativadas nesta versão. Versões novas só são instaladas depois de homologadas
+        pela STI do TRT18 e distribuídas por ela. A atualização automática volta quando houver o repositório
+        oficial. O CRATOS não consulta nenhum endereço para isso.`],
       ["Novidades", typeof CratosNovidades !== "undefined"
         ? html`<button class="botao-novidades" id="ver-novidades" type="button">Ver novidades das versões</button>` : "—"],
     ];
@@ -344,12 +382,11 @@
        </div>`);
     const bn = caixa.querySelector("#ver-novidades");
     if (bn) bn.onclick = abrirNovidades;
-    const bu = caixa.querySelector("#procurar-atualizacao");
-    if (bu) bu.onclick = procurarAtualizacao;
   }
 
   /* 1.9.2 (Rodrigo, 26/10): "um botãozinho nas configurações para o usuário checar se tem
-     novas atualizações". O fundo pede ao Firefox a mesma consulta que ele faz sozinho. */
+     novas atualizações". 1.10.0: DESLIGADO (parecer da STI, C1) — o botão saiu do "Sobre"
+     e o fundo não atende a mensagem. Fica a estrutura, aguardando o repositório oficial. */
   async function procurarAtualizacao() {
     const st = document.getElementById("atualizacao-status");
     const bu = document.getElementById("procurar-atualizacao");
@@ -515,6 +552,13 @@
           anos: <select class="cx-anos">${anosOptions(anos)}</select></label>
       </div>`;
     }
+    /* 1.9.8: data (AAAA-MM-DD; em branco permitido) — o período personalizado do CENSEC */
+    if (esp.tipo === "data") {
+      /* 1.9.9 — maxOntem: o CENSEC não aceita hoje como data final; o calendário
+         nem oferece, e o salvar() recusa se for digitada à mão. */
+      const max = esp.maxOntem ? _ontemYmd() : "";
+      return html`<input type="date" value="${valor || ""}" ${max ? html`max="${max}"` : ""} data-chave="${chave}" data-tipo="data" style="background:#111;color:#e8e8e8;border:1px solid #444;padding:2px 4px">`;
+    }
     if (esp.tipo === "numero") {
       return html`<input type="number" min="${esp.min ?? ""}" max="${esp.max ?? ""}" value="${valor}" data-chave="${chave}" data-tipo="numero">`;
     }
@@ -572,7 +616,30 @@
     return html`<input type="text" value="${valor}" data-chave="${chave}" data-tipo="texto" style="width:100%;max-width:420px">`;
   }
 
+  function _ontemYmd() {
+    const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 1);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
   async function salvar() {
+    /* 1.9.9 — data acima do máximo (data final do CENSEC = hoje ou depois) não salva */
+    for (const el of document.querySelectorAll('[data-tipo="data"][max]')) {
+      if (el.value && el.value > el.getAttribute("max")) {
+        const aviso = document.getElementById("cx-salvo");
+        const [a, m, d] = el.getAttribute("max").split("-");
+        aviso.style.color = "#f87171";
+        aviso.textContent = `\u2717 não salvei: a data final do CENSEC pode ser no máximo ontem (${d}/${m}/${a}).`;
+        el.focus();
+        return;
+      }
+    }
+    /* 1.10.0 (30/11): o painel também grava Preferências (a visibilidade da juntada,
+       guardada no resumo). Uma escolha sem nada marcado AQUI não apaga a guardada:
+       botão de opção não se desmarca na tela, então "nada marcado" é "não escolhido
+       nesta aba" — e uma aba aberta antes da escolha do painel não pode apagá-la. */
+    let guardado = {};
+    try { guardado = (await Store.get(CHAVES.config)) || {}; } catch (e) { guardado = {}; }
     const config = {};
     for (const divMod of document.querySelectorAll(".modulo")) {
       const nome = divMod.dataset.modulo;
@@ -601,6 +668,10 @@
         if (el.closest(".grupo")) continue;
         config[nome][el.dataset.chave] = el.value;
       }
+      for (const el of divMod.querySelectorAll('[data-tipo="data"]')) {
+        if (el.closest(".grupo")) continue;
+        config[nome][el.dataset.chave] = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : "";
+      }
       for (const el of divMod.querySelectorAll('[data-tipo="numero"]')) {
         if (el.closest(".grupo")) continue;
         config[nome][el.dataset.chave] = parseInt(el.value) || 0;
@@ -619,7 +690,8 @@
       for (const el of divMod.querySelectorAll('[data-tipo="escolha"]')) {
         if (el.closest(".grupo")) continue;
         const marcado = el.querySelector("input[type=radio]:checked");
-        config[nome][el.dataset.chave] = marcado ? marcado.value : null;
+        const antes = (guardado[nome] || {})[el.dataset.chave];
+        config[nome][el.dataset.chave] = marcado ? marcado.value : (antes == null ? null : antes);
       }
       for (const el of divMod.querySelectorAll('[data-tipo="lista"]')) {
         if (el.closest(".grupo")) continue;
@@ -639,6 +711,7 @@
     }
     await Store.set(CHAVES.config, config);
     const aviso = document.getElementById("cx-salvo");
+    aviso.style.color = "#4ade80";
     aviso.textContent = "\u2713 salvo";
     setTimeout(() => (aviso.textContent = ""), 2000);
   }
