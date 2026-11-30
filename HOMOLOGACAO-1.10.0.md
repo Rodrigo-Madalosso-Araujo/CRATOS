@@ -1,6 +1,6 @@
 # CRATOS 1.10.0 — o que mudou em resposta ao parecer da STI (27/11/2026)
 
-O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: **só** estas correções sobre a 1.9.9, nada de funcionalidade nova.
+O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: estas correções sobre a 1.9.9, mais três ajustes achados no teste ao vivo de 30/11/2026 (marcados como tais nos itens C2 e A2). Nada de convênio ou funcionalidade nova.
 
 - **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +603 / −157 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
 - **Testes:** 62 suítes / 1717 asserções, todas verdes (eram 57 / 1633). As cinco suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
@@ -8,6 +8,26 @@ O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com c
 - **Permissões e hosts:** iguais aos da 1.9.9. Nenhuma permissão nova, nenhum endereço novo. O único endereço que **saiu** é o do GitHub (atualização).
 
 Os números de linha abaixo são da 1.10.0.
+
+## Teste ao vivo (30/11/2026)
+
+O autor rodou a 1.10.0 no PJe do TRT18, como extensão temporária, antes da assinatura, seguindo um roteiro só com os fluxos alterados. Os ajustes que esse teste motivou entraram no pacote enviado e estão descritos nos itens C2 e A2.
+
+| Fluxo | Item do parecer | Resultado |
+|---|---|---|
+| Preferências: padrões desligados, sem botão de atualização | C1, A1, A2, M3, B4 | Conferido ao vivo |
+| Baixa do SAB: para antes do "Confirmar"; aviso aos 10 minutos sem confirmação | C2 | Conferido ao vivo numa determinação real, sem confirmar. A confirmação em si (certidão, fechamento da aba, sequência da fila) ficou na bateria, por falta de determinação que pudesse ser de fato interrompida |
+| Inclusão do SAB: aviso do movimento 11382 | M3 | Conferido ao vivo |
+| INFOJUD: para antes do "Enviar"; com a Preferência ligada, envia como antes | A1 | Conferido ao vivo (as duas situações) |
+| SNIPER: para antes de "Iniciar investigação"; a certidão diz quem iniciou | A1 | Conferido ao vivo |
+| Juntada: resumo antes da minuta, visibilidade sem padrão, escolha guardada, resumo ao fim da fila | A2 | Conferido ao vivo |
+| Lote "Coletar respostas SAB": confirmação, caixas, link, cancelar, processo deixado de fora | A2/J3 | Conferido ao vivo. A assinatura em sequência ficou na bateria, porque não havia minuta nova no dia testado |
+| Preferências abertas não apagam a visibilidade guardada pelo painel | A2 | Conferido ao vivo |
+| CANP/Signo: token só da chave `AUTH_TOKEN`; sem sessão, pede o login | M1 | Conferido ao vivo (as duas situações) |
+| Interruptor: desligado, nenhum script na página do convênio; religado, a inclusão funciona | M5 | Conferido ao vivo no RENAJUD. No e-CAC, o mecanismo é o mesmo e foi conferido só pela bateria |
+
+**Conferido depois da assinatura, com o pacote instalado por cima da 1.9.9:** 🟨 **[preencher: resultado do "Procurar atualizações" em `about:addons` (C1), do cartão de Novidades e da visibilidade apagada pela migração (A2)]** 🟨
+
 
 ---
 
