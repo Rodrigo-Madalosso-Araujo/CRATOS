@@ -18,7 +18,28 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
+### As que RODAM hoje no `dev-2.0` (30/11/2026 — 1.99.2: a 1.10.0 trazida para a 2.0 e desenhada no painel novo): 74 suítes, 2110 asserções
+
+>>> 1.99.2 (30/11): merge da `release-1.10.0` no `dev-2.0` (a 1.9.7 → 1.10.0 inteira) e o que ela trouxe no
+    painel novo, pelo protótipo aprovado em 30/11 (consulta a usuários: Danilo Diniz, VT de Goiatuba).
+    · nova `teste-painel-1-99-2.js` (46) — reprova a 1.99.1: convênios como chaves (role=switch), grade na Incluir e
+      uma por linha na Baixar; "Reordenar" (lista com ▲▼, "Pronto", seleção preservada, ordem guardada, nota do
+      INFOJUD, anúncio da posição); avisos abaixo da grade (movimento 11382, MaisPJE); resumo da juntada OCUPA O
+      PAINEL e devolve como estava; lote SAB com "Buscar e conferir" e o motivo do botão travado; a VEZ DA PESSOA
+      (sinal `orq_vez` só para o convênio que roda, sem dado de parte, botão que traz a aba, some ao avançar; fundo
+      guarda só convênio/texto/aba; INFOJUD, SNIPER e SAB avisam e encerram); cortina na fase automática da baixa
+      do SAB; axe-core sem violações em chaves, lista de ordem, resumo, lote e vez.
+    · ajustadas ao formato novo (os ajustes não mudam o que travam): `teste-painel-abas.js` (setas no modo
+      Reordenar), `teste-convenios-uso.js` (idem), `teste-homologacao-1-10-0.js` (M3: aviso abaixo da grade),
+      `teste-juntada-resumo.js` (o resumo mora no painel, não no status), `teste-primeiros-passos.js` (aviso da vara
+      abaixo da grade), `teste-sab-respostas.js` e `teste-leitura-pagina.js` (shadow DOM), `teste-nacionalizacao.js`
+      (partes no formulário da aba Incluir), `teste-demo.js` ("Criar no processo" passa pelo resumo).
+    · as suítes da 2.0 (16–17/11), que este inventário ainda não listava: `teste-painel-shadow.js` (17),
+      `teste-painel-abas.js` (65), `teste-painel-situacao.js` (29), `teste-painel-leitor.js` (27),
+      `teste-cortina.js` (29), `teste-demo.js` (28), `teste-painel-partes.js` (38), `teste-situacao.js` (36),
+      `teste-historico.js` (33), `teste-tema.js` (23), `teste-marca.js` (22). Detalhe em `cratos/plano-2.0.md`.
+
+### Na linha em uso (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
 
 >>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
     ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
