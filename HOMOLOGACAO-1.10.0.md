@@ -27,7 +27,10 @@ O autor rodou a 1.10.0 no PJe do TRT18, como extensão temporária, antes da ass
 | CANP/Signo: token só da chave `AUTH_TOKEN`; sem sessão, pede o login | M1 | Conferido ao vivo (as duas situações) |
 | Interruptor: desligado, nenhum script na página do convênio; religado, a inclusão funciona | M5 | Conferido ao vivo no RENAJUD. No e-CAC, o mecanismo é o mesmo e foi conferido só pela bateria |
 
-**Conferido depois da assinatura, com o pacote instalado por cima da 1.9.9:** 🟨 **[preencher: resultado do "Procurar atualizações" em `about:addons` (C1), do cartão de Novidades e da visibilidade apagada pela migração (A2)]** 🟨
+**Conferido depois da assinatura (30/11/2026), com o pacote assinado instalado:**
+- **C1:** em `about:addons`, "Procurar atualizações" responde "Nenhuma atualização encontrada". A versão é 1.10.0.
+- **Novidades:** o cartão da 1.10.0 aparece com os seus itens.
+- **A2:** em Preferências → Juntada, a visibilidade às partes aparece sem nada marcado, e "Ao terminar os convênios" está em "Não mostrar sozinho". A remoção da chave antiga na atualização é coberta também pela bateria (`teste-juntada-resumo.js`, migração).
 
 
 ---
