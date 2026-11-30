@@ -22,6 +22,7 @@
       "INFOJUD e SNIPER: o CRATOS prepara e para antes do \"Enviar\" / \"Iniciar investigação\". Quem preferir o envio automático liga nas Preferências.",
       "Juntada: antes de criar a minuta, um resumo com os anexos e a visibilidade às partes; a minuta só nasce com o seu clique. Escolha a visibilidade de novo (nas Preferências ou na primeira juntada).",
       "Chip do CCS desligado de fábrica; com o CRATOS desligado no interruptor, nenhum script dele entra nas páginas dos convênios.",
+      "Coletar respostas SAB: na confirmação, cada processo é link e tem a sua caixa — desmarque o que não deve ser juntado agora. Na assinatura em sequência, fechar a janela de uma minuta segue para a próxima.",
     ] },
     { versao: "1.9.9", data: "24/11/2026", itens: [
       "CENSEC: o período da consulta termina ONTEM — o CENSEC não aceita o dia de hoje como data final, e a busca ficava parada esperando o \"Buscar\".",

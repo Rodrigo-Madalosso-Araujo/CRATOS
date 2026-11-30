@@ -18,7 +18,7 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajuste de 30/11): 61 suítes, 1698 asserções
+### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 61 suítes, 1709 asserções
 
 >>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
     ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
@@ -43,6 +43,10 @@ método que travou todo bug real desta lista.
     · `teste-primeiros-passos.js` (4a reescrita) — C1: sem update_url, sem botão, sem leitura; estrutura desligada.
     · `teste-ccs-requisicao.js` — M3: chip do CCS desligado de fábrica.
     · `teste-sab-respostas.js` (+3) — A2/J3: confirmação única do lote; cancelar não cria nada.
+      30/11 (teste ao vivo), +11 (reprovam a 1.10.0 de 27/11): na confirmação, caixa por processo (marcada) e
+      número como link para o processo; desmarcado fica de fora por inteiro (sem minuta, GIGS nem marca de
+      juntado) e aparece no relatório; assinatura assistida: fechar a janela segue para a próxima, "assinou e
+      fechou" conta como assinada, janela barrada ganha o botão "Abrir a minuta".
     · `teste-juntada-anexos.js`, `teste-seguranca-html.js`, `teste-infojud-entrada-colheita.js`,
       `teste-config-io.js`, `teste-painel-refazer.js` — visibilidade sem padrão, resumo escapado, juntada
       automática desligada, chave nova `visibilidade`, marco da baixa do SAB após a confirmação da pessoa.

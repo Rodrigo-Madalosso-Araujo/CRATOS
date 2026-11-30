@@ -2,8 +2,8 @@
 
 O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: **só** estas correções sobre a 1.9.9, nada de funcionalidade nova.
 
-- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +504 / −138 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
-- **Testes:** 61 suítes / 1698 asserções, todas verdes (eram 57 / 1633). As quatro suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
+- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +575 / −156 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
+- **Testes:** 61 suítes / 1709 asserções, todas verdes (eram 57 / 1633). As quatro suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
 - **Scanners:** `addons-linter --self-hosted` 0 erros / 0 avisos / 0 notas (no `src/` e no `.xpi`); ESLint `no-unsanitized` sem achados.
 - **Permissões e hosts:** iguais aos da 1.9.9. Nenhuma permissão nova, nenhum endereço novo. O único endereço que **saiu** é o do GitHub (atualização).
 
@@ -39,12 +39,16 @@ Os números de linha abaixo são da 1.10.0.
 ### A2 — Juntada automática e visibilidade dos anexos sigilosos aos dois polos por padrão
 - `src/modulos/juntada.js:24`: "Ao terminar os convênios" passa a ter padrão **"não"**. Mesmo ligada, a opção só faz o **resumo** aparecer sozinho.
 - `src/modulos/juntada.js:38`: a visibilidade às partes **não tem padrão de fábrica** (`padrao: null`). A chave antiga (`visibilidadePartes`, com os dois polos marcados de saída) deixa de ser lida e é **apagada na atualização** (`src/background.js:1893`). Assim, cada servidor escolhe de novo e nenhuma visibilidade em vigor vem de padrão.
-- `src/conteudo/painel.js:2401` (`resumoDaJuntada`) e `:2553` (`acaoJuntar`): **antes de criar a minuta**, um resumo mostra o tipo do documento, os anexos (todos sigilosos) e a visibilidade.
+- `src/conteudo/painel.js:2453` (`resumoDaJuntada`) e `:2605` (`acaoJuntar`): **antes de criar a minuta**, um resumo mostra o tipo do documento, os anexos (todos sigilosos) e a visibilidade.
   - Sem escolha salva, nenhuma visibilidade vem marcada e "Criar minuta" fica travado.
   - "Cancelar" não cria nada no processo.
   - **Nada é criado sem o clique em "Criar minuta".**
-- `src/conteudo/painel.js:2339`: a visibilidade aplicada é **só** a que o servidor confirmou no resumo. Nunca é lida direto de uma Preferência.
-- Lote "Coletar respostas SAB" (`painel.js:1052` e `:1127`): **confirmação única** antes de qualquer minuta, com a lista de processos, o tipo de documento e a visibilidade. Isso também responde ao J3: o lote é declarado e confirmado.
+- `src/conteudo/painel.js:2391`: a visibilidade aplicada é **só** a que o servidor confirmou no resumo. Nunca é lida direto de uma Preferência.
+- Lote "Coletar respostas SAB" (`painel.js:1053` e `:1133`): **confirmação única** antes de qualquer minuta, com a lista de processos, o tipo de documento e a visibilidade. Isso também responde ao J3: o lote é declarado e confirmado.
+- **Melhorias achadas no teste ao vivo (30/11/2026), na mesma linha do A2/J3:**
+  - Na confirmação do lote, cada processo tem a sua **caixa de marcar** (já marcada) e o número vira **link para o processo no PJe** (nova aba). O servidor pode abrir o processo, conferir a ordem no SISBAJUD e deixar de fora o processo que não deve receber juntada agora. O desmarcado é pulado **por inteiro**: sem minuta, sem GIGS e sem marca de "juntado", e volta na próxima coleta daquele dia. O relatório final o lista como "deixado de fora por escolha do servidor" (`painel.js:1072` e `:1149`).
+  - Na **assinatura assistida** (que só abre as minutas; quem assina é o servidor), **fechar a janela** de uma minuta passa a seguir para a próxima, sem travar a fila. Antes de seguir, uma última leitura separa "assinou e fechou" de "fechou sem assinar", e o resumo final aponta as minutas que ficaram no processo sem assinatura. Se o Firefox barrar a janela, o painel oferece o botão "Abrir a minuta" (`painel.js:1226`).
+  - Teste: `teste-sab-respostas.js` (+11 asserções, que reprovam também a 1.10.0 de 27/11).
 - Testes: `teste-juntada-resumo.js` (novo), `teste-sab-respostas.js` e `teste-juntada-anexos.js`.
 
 **Esclarecimento sobre o sigilo.** O parecer trata a visibilidade às partes como "publicar o que nasceu sigiloso". São dois institutos diferentes: o **segredo de justiça do processo** e o **sigilo de um documento** dentro de um processo público (Res. CSJT 185/2017, art. 22).
@@ -82,7 +86,7 @@ Os números de linha abaixo são da 1.10.0.
 |---|---|
 | **M1** token de sessão | **Acatado.** O README diz o que acontece: o CRATOS reutiliza, dentro da própria página, o token da sessão já aberta, sem copiá-lo para fora (a própria STI confirmou que o token não sai da página). No Signo, deixou de varrer o armazenamento e lê **só a chave do app**, `AUTH_TOKEN` (`src/conteudo/signo-api.js:67`), conferida ao vivo em 27/11. O cabeçalho enviado pelo app continua como fonte principal. Teste: `teste-canp.js`. |
 | **M2** CCS: aceite do Termo e envio automáticos | Continuam **desligados de fábrica**, como o parecer reconheceu. A opção de aceitar o Termo automaticamente será levada à validação da **SGJ e da Corregedoria**. Até lá, é exceção declarada, registrada na certidão quando ligada. |
-| **M3** movimento, etiqueta e GIGS | O movimento **11382** é o que leva o processo ao SAB, o lançamento que o servidor faria à mão. Ao marcar o SAB na inclusão, o painel passa a dizer isso (`painel.js:2771`). Chip e atividades do GIGS já vinham desligados de fábrica; o **chip do CCS**, único ligado, passa a vir **desligado** (`src/modulos/ccs.js:55` e `:237`). |
+| **M3** movimento, etiqueta e GIGS | O movimento **11382** é o que leva o processo ao SAB, o lançamento que o servidor faria à mão. Ao marcar o SAB na inclusão, o painel passa a dizer isso (`painel.js:2823`). Chip e atividades do GIGS já vinham desligados de fábrica; o **chip do CCS**, único ligado, passa a vir **desligado** (`src/modulos/ccs.js:55` e `:237`). |
 | **M4** PDFs na pasta Downloads | **Não acatado.** O CRATOS reproduz o comportamento padrão dos próprios convênios, que salvam os documentos na pasta de downloads do navegador. Quem decide o destino desses arquivos é o servidor, como no uso manual dos sistemas. Eles servem para refazer a juntada se o servidor desistir dela e para controles internos da unidade. A guarda de arquivos na estação de trabalho e a eventual sincronização seguem a política geral de segurança do Tribunal para qualquer download. As certidões geradas pelo CRATOS substituem o que o servidor salvaria ou imprimiria à mão. |
 | **M5** grampos | **Acatado.** Cinco grampos (e-CAC, RENAJUD, SerasaJUD, SNIPER, Signo) entravam em todo carregamento, **mesmo com o CRATOS desligado no interruptor**. Agora só entram com a extensão ligada, e entram na hora em que ela é ligada, sem recarregar (`src/comum/storage.js:49`, `Store.quandoLigada`). CENSEC e PREVJUD já eram assim. O manual orienta: se um sistema parar de funcionar, desligue o CRATOS no interruptor e recarregue a página. Teste: `teste-homologacao-1-10-0.js`. |
 | **B1** Manifest V2 | Migração para o MV3 em avaliação. O Firefox mantém o MV2. |
