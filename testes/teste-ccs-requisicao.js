@@ -86,19 +86,19 @@ function moduloDeFundo(mem, abas) {
       "módulo: número de processo inválido é recusado");
     const rTab = await M.executar({ numeroProcesso: F.PROC_FMT, partes, tabId: 7, idProcesso: 123 }, "consulta");
     const eTab = mem["cratos:ccs_estado"] || {};
-    checar(rTab.ok && eTab.tabPje === 7 && eTab.idProcessoPje === 123 && eTab.config.chip === true,
-      "⛔ chip: ligado por padrão; guarda a aba e o id do processo no PJe (o chip sai da página do PJe)");
-    mem["cratos:config"] = { ccs: { chipCcs: { ativo: false } } };
+    checar(rTab.ok && eTab.tabPje === 7 && eTab.idProcessoPje === 123 && eTab.config.chip === false,
+      "⛔ (1.10.0, parecer da STI, M3) chip: DESLIGADO por padrão; guarda a aba e o id do processo no PJe (o chip sai da página do PJe)");
+    mem["cratos:config"] = { ccs: { chipCcs: { ativo: true } } };
     await M.executar({ numeroProcesso: F.PROC_FMT, partes, tabId: 7, idProcesso: 123 }, "consulta");
-    checar((mem["cratos:ccs_estado"] || {}).config.chip === false, "chip desligado nas Preferências → config.chip false");
+    checar((mem["cratos:ccs_estado"] || {}).config.chip === true, "chip ligado nas Preferências → config.chip true");
     delete mem["cratos:config"];
     const reg = R.obter("ccs");
     checar(reg && reg.config.aceitarTermo.padrao === "nao" && reg.config.envioAutomatico.padrao === "nao" &&
       reg.config.criterio.padrao === "todas" && reg.config.esconderInativos.padrao === "nao" &&
       reg.config.motivo.padrao === "Execução trabalhista",
       "Preferências: as cinco opções do CCS com os padrões combinados");
-    checar(reg && reg.config.chipCcs && reg.config.chipCcs.tipo === "toggle" && reg.config.chipCcs.padrao.ativo === true,
-      "Preferências: chip “CCS - aguardar resposta” LIGADO de fábrica");
+    checar(reg && reg.config.chipCcs && reg.config.chipCcs.tipo === "toggle" && reg.config.chipCcs.padrao.ativo === false,
+      "⛔ (1.10.0) Preferências: chip “CCS - aguardar resposta” DESLIGADO de fábrica");
 
     mem["cratos:ccs_req:" + F.PROC] = [
       { numeroRequisicao: "1111", encerrada: true }, { numeroRequisicao: F.REQ, encerrada: false }];

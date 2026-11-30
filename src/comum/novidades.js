@@ -16,6 +16,14 @@
 
   /* da mais nova para a mais velha */
   const VERSOES = [
+    { versao: "1.10.0", data: "30/11/2026", itens: [
+      "Versão de homologação pela STI: sem atualização automática — as versões novas passam a ser distribuídas pela STI.",
+      "Baixa do SAB: o CRATOS clica em \"Interromper\", preenche a justificativa e para. O \"Confirmar\" é seu.",
+      "INFOJUD e SNIPER: o CRATOS prepara e para antes do \"Enviar\" / \"Iniciar investigação\". Quem preferir o envio automático liga nas Preferências.",
+      "Juntada: antes de criar a minuta, um resumo com os anexos e a visibilidade às partes; a minuta só nasce com o seu clique. Escolha a visibilidade de novo (nas Preferências ou na primeira juntada).",
+      "Chip do CCS desligado de fábrica; com o CRATOS desligado no interruptor, nenhum script dele entra nas páginas dos convênios.",
+      "Coletar respostas SAB: na confirmação, cada processo é link e tem a sua caixa — desmarque o que não deve ser juntado agora. Na assinatura em sequência, fechar a janela de uma minuta segue para a próxima.",
+    ] },
     { versao: "1.9.9", data: "24/11/2026", itens: [
       "CENSEC: o período da consulta termina ONTEM — o CENSEC não aceita o dia de hoje como data final, e a busca ficava parada esperando o \"Buscar\".",
       "CENSEC: se o formulário recusar algum campo, o CRATOS para na hora e diz qual campo e por quê, em vez de esperar.",
@@ -135,6 +143,18 @@
       rotulo: "Novidades da versão",
       config: {
         mostrar: { tipo: "toggle", padrao: { ativo: true }, rotulo: "Mostrar no painel as novidades depois de cada atualização" },
+      },
+    });
+    /* 1.10.0 (parecer da STI, B4): as mensagens detalhadas do console só sob demanda. */
+    Registro.adicionar({
+      nome: "diagnostico",
+      rotulo: "Diagnóstico",
+      config: {
+        logsDetalhados: {
+          tipo: "toggle", padrao: { ativo: false },
+          rotulo: "Registrar mensagens detalhadas no console do navegador (para investigar um problema)",
+          nota: "Desligado (padrão): o console só mostra avisos e erros. Ligue quando precisar investigar um problema com o responsável e desligue depois: as mensagens detalhadas trazem número de processo e endereços dos sistemas (nomes saem mascarados).",
+        },
       },
     });
   }

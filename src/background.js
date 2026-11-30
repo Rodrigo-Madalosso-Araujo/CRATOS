@@ -44,10 +44,8 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return abrirPrimeirosPassos();
     case "abrir_manual":
       return abrirManual(msg);
-    case "verificar_atualizacao":
-      return verificarAtualizacao();
-    case "instalar_atualizacao":
-      return instalarAtualizacao(msg);
+    /* 1.10.0 (parecer da STI, C1): "verificar_atualizacao" e "instalar_atualizacao"
+       desligados até existir o repositório oficial (ver ENDERECO_ATUALIZACAO). */
     case "sab_abrir_ordem":
       /* 1.9.7: o PJe é o da aba que pediu (o navegador informa), nunca o que vier na mensagem */
       return abrirOrdemSab(Object.assign({}, msg, { base: sender && sender.tab ? sender.tab.url : null }));
@@ -306,12 +304,19 @@ async function fecharEstaAba(sender) {
   if (tabId == null || !/^https:\/\/cav\.receita\.fazenda\.gov\.br\//.test(url)) return { ok: false };
   try { await browser.tabs.remove(tabId); return { ok: true }; } catch (e) { return { ok: false, erro: String(e.message || e) }; }
 }
-/* 1.9.2 — botão "Procurar atualização" das Preferências (Rodrigo, 26/10). O Firefox NÃO tem
-   runtime.requestUpdateCheck (só o Chrome): a extensão lê ela mesma o updates.json do
-   update_url (a mesma lista pública que o Firefox lê uma vez por dia; nenhum dado de
-   processo vai junto) e compara com a versão instalada. Só aceita link de release do
-   repositório do CRATOS. */
-const LINK_RELEASE = /^https:\/\/github\.com\/Rodrigo-Madalosso-Araujo\/CRATOS\/releases\/download\/v[\d.]+\/cratos-[\d.]+\.xpi$/;
+/* ═══ ATUALIZAÇÃO — DESLIGADA na 1.10.0 (parecer da STI de 27/11/2026, item C1) ═══
+   Até a 1.9.9, o manifest trazia `update_url` (o updates.json no GitHub do autor) e as
+   Preferências tinham "Procurar atualização"/"Instalar agora". A STI pediu que nenhuma
+   versão chegue aos usuários sem passar por ela. Na 1.10.0:
+     · o manifest NÃO tem `update_url` — o Firefox não procura versão nova sozinho;
+     · o botão saiu das Preferências e as mensagens não são atendidas;
+     · a ESTRUTURA abaixo fica, desligada, AGUARDANDO O REPOSITÓRIO OFICIAL (a pedir no
+       Jira do CSJT). Quando ele existir, numa versão homologada: preencher os dois
+       endereços, devolver o `update_url` ao manifest e religar as mensagens.
+   O Firefox NÃO tem runtime.requestUpdateCheck (só o Chrome): a extensão leria ela
+   mesma a lista de versões e compararia com a instalada, sem dado de processo. */
+const ENDERECO_ATUALIZACAO = null;   // aguardando o repositório oficial
+const LINK_RELEASE = null;           // padrão (RegExp) dos pacotes do repositório oficial
 function _cmpVersao(a, b) {
   const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0), y = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
@@ -322,9 +327,10 @@ async function verificarAtualizacao(io) {
   const man = browser.runtime.getManifest();
   const atual = man.version;
   const gecko = (man.browser_specific_settings || man.applications || {}).gecko || {};
-  if (!gecko.update_url) return { ok: false, atual, status: "sem_endereco" };
+  const endereco = ENDERECO_ATUALIZACAO;
+  if (!endereco) return { ok: false, atual, status: "desativada" };
   try {
-    const r = await f(gecko.update_url, { cache: "no-store", credentials: "omit" });
+    const r = await f(endereco, { cache: "no-store", credentials: "omit" });
     if (!r.ok) return { ok: false, atual, status: "erro", erro: "HTTP " + r.status };
     const j = await r.json();
     const lista = (((j || {}).addons || {})[gecko.id] || {}).updates || [];
@@ -332,16 +338,16 @@ async function verificarAtualizacao(io) {
     for (const u of lista) if (u && u.version && (!melhor || _cmpVersao(u.version, melhor.version) > 0)) melhor = u;
     if (!melhor || _cmpVersao(melhor.version, atual) <= 0) return { ok: true, status: "no_update", atual };
     const link = String(melhor.update_link || "");
-    return { ok: true, status: "update_available", versao: melhor.version, atual, link: LINK_RELEASE.test(link) ? link : "" };
+    return { ok: true, status: "update_available", versao: melhor.version, atual, link: LINK_RELEASE && LINK_RELEASE.test(link) ? link : "" };
   } catch (e) {
     return { ok: false, atual, status: "erro", erro: String(e.message || e) };
   }
 }
-/* "Instalar agora": abre o .xpi assinado da release (o Firefox pergunta e instala por cima,
-   sem perder as Preferências). Só o link de release do CRATOS. */
+/* "Instalar agora": abriria o .xpi assinado do repositório oficial (o Firefox pergunta e
+   instala por cima, sem perder as Preferências). Desligado até haver repositório oficial. */
 async function instalarAtualizacao(msg) {
   const link = String((msg && msg.link) || "");
-  if (!LINK_RELEASE.test(link)) return { ok: false, erro: "link fora do repositório do CRATOS" };
+  if (!LINK_RELEASE || !LINK_RELEASE.test(link)) return { ok: false, erro: "atualização desativada (aguardando o repositório oficial)" };
   await browser.tabs.create({ url: link, active: true });
   return { ok: true };
 }
@@ -1883,6 +1889,17 @@ if (typeof Limpeza !== "undefined") {
   }
 }
 
+/* 1.10.0 — apaga a `juntada.visibilidadePartes` antiga (ver onInstalled). Idempotente. */
+async function migrarVisibilidadeJuntada() {
+  const cfg = (await Store.get(CHAVES.config)) || {};
+  if (!cfg.juntada || !Object.prototype.hasOwnProperty.call(cfg.juntada, "visibilidadePartes")) return false;
+  const j = Object.assign({}, cfg.juntada);
+  delete j.visibilidadePartes;
+  cfg.juntada = j;
+  await Store.set(CHAVES.config, cfg);
+  return true;
+}
+
 /* Limpa estado de execução pendente ao instalar/atualizar (mesma higiene da maisPJe). */
 browser.runtime.onInstalled.addListener(async (detalhes) => {
   await Store.remove(CHAVES.execucao);
@@ -1896,6 +1913,13 @@ browser.runtime.onInstalled.addListener(async (detalhes) => {
       await CratosNovidades.aoInstalar(detalhes, browser.runtime.getManifest().version, Store);
     }
   } catch (e) { console.warn("CRATOS: novidades:", e.message); }
+  /* 1.10.0 (parecer da STI, A2): a visibilidade da juntada deixa de ter padrão. A
+     chave antiga (`visibilidadePartes`, dois polos de saída e gravada junto com
+     qualquer outra Preferência) sai na atualização: cada pessoa escolhe de novo, nas
+     Preferências ou na primeira juntada. Nenhuma visibilidade em vigor vem de padrão. */
+  if (detalhes && detalhes.reason === "update") {
+    try { await migrarVisibilidadeJuntada(); } catch (e) { console.warn("CRATOS: migração da visibilidade:", e.message); }
+  }
 });
 
 /*

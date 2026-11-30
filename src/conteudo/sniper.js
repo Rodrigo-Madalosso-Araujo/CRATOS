@@ -39,6 +39,7 @@
   const ESPERA_FORM_MS = 10 * 60 * 1000;   // aguardando o login / a tela montar
   const ESPERA_BOTAO_MS = 20 * 1000;
   const ESPERA_CRIAR_MS = 60 * 1000;
+  const ESPERA_INICIO_PESSOA_MS = 10 * 60 * 1000;   // 1.10.0: a pessoa confere com calma
   const ESPERA_FONTES_MS = 120 * 1000;
   const FOLGA_FINAL_MS = 3000;
   const ESPERA_INFO_MS = 15 * 1000;
@@ -109,7 +110,8 @@
       console.error("CRATOS/SNIPER: falha ao injetar o grampo:", e);
     }
   }
-  injetarGrampo();
+  /* 1.10.0 (parecer da STI, M5): só com a extensão ligada (ou quando for ligada). */
+  Store.quandoLigada(injetarGrampo);
 
   Store.get("sniper_estado").then(async (est) => {
     if (!(await Store.ligada())) { console.log("CRATOS/SNIPER: extensão desligada."); pararDeOuvir(); return; }
@@ -178,18 +180,36 @@
       /* 4. fontes */
       const marcadas = await ajustarFontes(est.config.fontes || []);
 
-      /* 5. o clique */
+      /* 5. o clique — 1.10.0 (parecer da STI, A1): do CRATOS só com o início automático
+         ligado nas Preferências; desligado (padrão), a pessoa confere e clica. */
       const botao = await aguardar(() => { const b = botaoIniciar(); return b && !b.disabled ? b : null; }, ESPERA_BOTAO_MS);
       if (!botao) throw new Error("o botão \"Iniciar investigação\" não habilitou. Nada foi iniciado.");
-      await salvar(est, { fase: "investigando", iniciadaEm: new Date(io.agora()).toISOString() });
-      avisar("iniciando a investigação…");
-      cortina();
-      await Store.marco("SNIPER", est.numProcesso, "a investigação foi iniciada no SNIPER");   // 1.9.3
-      clicarSeguro(botao);
-
-      /* 6. a investigação criada */
-      const capCriar = await aguardar(() => capturas.find((c) => c.metodo === "POST" && /\/v2\/investigacao\/?(\?|$)/i.test(c.url)), ESPERA_CRIAR_MS);
-      if (!capCriar) throw new Error("o SNIPER não confirmou a criação da investigação (a resposta não chegou). Confira no Histórico.");
+      const auto = !!(est.config && est.config.iniciarAuto);
+      const ehPost = (c) => c.metodo === "POST" && /\/v2\/investigacao\/?(\?|$)/i.test(c.url);
+      let capCriar;
+      if (auto) {
+        await salvar(est, { fase: "investigando", iniciadaEm: new Date(io.agora()).toISOString(), iniciadaPor: "automatico" });
+        avisar("iniciando a investigação…");
+        cortina();
+        await Store.marco("SNIPER", est.numProcesso, "a investigação foi iniciada no SNIPER");   // 1.9.3
+        clicarSeguro(botao);
+        /* 6. a investigação criada */
+        capCriar = await aguardar(() => capturas.find(ehPost), ESPERA_CRIAR_MS);
+        if (!capCriar) throw new Error("o SNIPER não confirmou a criação da investigação (a resposta não chegou). Confira no Histórico.");
+      } else {
+        tirarCortina();
+        await salvar(est, { fase: "aguardando_inicio" });
+        CratosFaixa.mostrar("sniper", "o processo, as partes e as fontes estão marcados. Confira e clique em " +
+          "INICIAR INVESTIGAÇÃO — o início é seu. Depois eu leio o resultado sozinho.", "#facc15");
+        /* 6. a investigação criada (pelo clique da pessoa) */
+        capCriar = await aguardar(() => capturas.find(ehPost), ESPERA_INICIO_PESSOA_MS);
+        if (!capCriar) throw new Error("a investigação não foi iniciada em 10 minutos. Nada foi certificado; se você " +
+          "clicou em Iniciar investigação, confira no Histórico do SNIPER.");
+        /* a partir daqui, recarregar a aba não pode levar a outro início */
+        await salvar(est, { fase: "investigando", iniciadaEm: new Date(io.agora()).toISOString(), iniciadaPor: "servidor" });
+        await Store.marco("SNIPER", est.numProcesso, "a investigação foi iniciada no SNIPER");
+        cortina();
+      }
       if (!(capCriar.status >= 200 && capCriar.status < 300)) {
         throw new Error(`o SNIPER recusou iniciar a investigação (HTTP ${capCriar.status}${mensagemDe(capCriar.json)}).`);
       }
@@ -253,6 +273,7 @@
         criadaEm: capInfo && capInfo.json ? capInfo.json.created_at : null,
         consultaEm: new Date(io.agora()),
         iniciadaEm: est.iniciadaEm,
+        iniciadaPor: est.iniciadaPor || "automatico",
         investigadas,
         cadastros,
         fontes,
@@ -948,8 +969,13 @@
     }
     if (d.semProcessos) L.push("", "Os processos em nome das partes investigadas (DataJud) não foram incluídos, por configuração do(a) usuário(a).");
     L.push("", textoGrafoCertidao(d));
-    L.push("", `A investigação foi iniciada pelo CRATOS, a pedido do(a) responsável por este ato` +
-      (d.iniciadaEm ? `, em ${dataHoraDe(d.iniciadaEm)}` : "") + ". Nenhuma medida de constrição foi solicitada.");
+    /* 1.10.0 — quem clicou em "Iniciar investigação": a pessoa (padrão) ou o CRATOS,
+       por configuração dela. */
+    const quandoIni = d.iniciadaEm ? `, em ${dataHoraDe(d.iniciadaEm)}` : "";
+    L.push("", (d.iniciadaPor === "servidor"
+      ? `A investigação foi iniciada pelo(a) responsável por este ato, no formulário preparado pelo CRATOS${quandoIni}.`
+      : `A investigação foi iniciada pelo CRATOS, a pedido do(a) responsável por este ato, que ligou o início ` +
+        `automático nas Preferências${quandoIni}.`) + " Nenhuma medida de constrição foi solicitada.");
     L.push("", "Era o que me cumpria certificar.");
     return L;
   }

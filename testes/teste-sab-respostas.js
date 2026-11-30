@@ -18,6 +18,11 @@
  *      duplicidade), escolha da baixa (nada pré-marcado) e o lote do dia (aguardando
  *      fora, rascunho pulado, alerta de obrigação realizada, GIGS opcional, minuta do
  *      tipo "Sisbajud (transferência)", NUNCA assinatura).
+ *   7. (1.10.0, teste ao vivo de 30/11) a confirmação do lote traz cada processo com a sua
+ *      caixa (marcada) e o número como link para o processo no PJe; o desmarcado fica de
+ *      fora por inteiro (sem minuta, GIGS nem marca de juntado) e o relatório diz isso;
+ *      na assinatura assistida, fechar a janela segue para a próxima (sem travar), e a
+ *      janela barrada pelo Firefox ganha o botão "Abrir a minuta".
  *
  * Rodar: node teste-sab-respostas.js   (CRATOS_SRC=<src antigo> para ver reprovar)
  */
@@ -467,6 +472,17 @@ function fetchFalso(opc) {
     checar(e.d.querySelector("#cx-lote-gigs").checked, "lote: GIGS segue a Preferência (ligada neste cenário)");
     inp.value = "2026-11-12";
     e.d.querySelector("#cx-lote-ir").click();
+    /* 1.10.0 (parecer da STI, A2/J3): confirmação ÚNICA antes de qualquer minuta */
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    const conf = e.d.querySelector("#cx-lote-confirmar");
+    const irConf = conf && conf.querySelector("#cx-lote-confirmar-ir");
+    checar(conf && /Confira antes de juntar/.test(conf.textContent) && /Sisbajud \(transferência\)/.test(conf.textContent) &&
+      /processo\(s\)/.test(conf.textContent) && irConf && irConf.disabled &&
+      !f.chamadas.some((c) => c.metodo === "POST" && /minuta\/A\/metadados$/.test(c.caminho)),
+      "⛔ (1.10.0) lote: antes de juntar, confirmação com os processos, o tipo e a visibilidade — sem escolha, não segue; nada criado ainda");
+    const rAmb = conf.querySelector('input[name="cx-vis"][value="ambos"]');
+    rAmb.checked = true; rAmb.onchange();
+    irConf.click();
     await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 8000);
     const txt = e.d.querySelector("#cx-lote-sab-area").textContent;
     checar(/3 processo\(s\) com transferência; 1 com juntada/.test(txt) || /2 processo\(s\) com transferência; 1 com juntada/.test(txt),
@@ -485,6 +501,24 @@ function fetchFalso(opc) {
     checar(gigs.length === 1 && /"idProcesso":"555"/.test(gigs[0].corpo), "lote: GIGS (opção ligada) só no processo com obrigação realizada");
     checar(!f.chamadas.some((c) => /assinar|assinatura|transicoes/i.test(c.caminho)), "⛔ lote: o CRATOS nunca assina nem chama transição do SAB");
     checar(!!e.d.querySelector("#cx-lote-assinar"), "lote: oferece a assinatura assistida");
+    checar(((e.mem["cratos:config"] || {}).juntada || {}).visibilidade === "ambos",
+      "(1.10.0) lote: a escolha da visibilidade fica guardada nas Preferências (caixa marcada)");
+  }
+
+  /* 5c-bis. (1.10.0) Cancelar na confirmação do lote: nada é criado */
+  {
+    const f = fetchFalso();
+    const e = montarPainel(SRC, { responder: fundoSimulado(), fetch: f });
+    e.P.renderSemProcesso();
+    await e.P.abrirLoteSab();
+    e.d.querySelector("#cx-lote-dia").value = "2026-11-12";
+    e.d.querySelector("#cx-lote-ir").click();
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    e.d.querySelector("#cx-lote-confirmar-cancelar").click();
+    await espera(() => /Cancelado: nada foi juntado/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 3000);
+    checar(/Cancelado: nada foi juntado/.test(e.d.querySelector("#cx-lote-sab-area").textContent) &&
+      !f.chamadas.some((c) => c.metodo === "POST" && /minuta\/A\/metadados$/.test(c.caminho)),
+      "⛔ (1.10.0) lote: cancelar na confirmação não cria minuta nenhuma");
   }
 
   /* 5d. Juntada que falha: o relatório NÃO diz "juntado" */
@@ -495,10 +529,101 @@ function fetchFalso(opc) {
     await e.P.abrirLoteSab();
     e.d.querySelector("#cx-lote-dia").value = "2026-11-12";
     e.d.querySelector("#cx-lote-ir").click();
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    { const c = e.d.querySelector("#cx-lote-confirmar"); const r = c.querySelector('input[name="cx-vis"][value="ambos"]');
+      r.checked = true; r.onchange(); c.querySelector("#cx-lote-confirmar-ir").click(); }
     await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 8000);
     const txt = e.d.querySelector("#cx-lote-sab-area").textContent;
     checar(!/✓ juntado/.test(txt) && /NÃO juntado/.test(txt) && /não achei o tipo de documento "Sisbajud \(transferência\)"/.test(txt) && !e.d.querySelector("#cx-lote-assinar"),
       "⛔ lote: juntada que falha não aparece como 'juntado' (mostra 'NÃO juntado' e o motivo; nada para assinar)");
+  }
+  /* 5e. (1.10.0, 30/11) Confirmação do lote: caixa por processo e link para o processo */
+  {
+    const f = fetchFalso();
+    const e = montarPainel(SRC, { responder: fundoSimulado(), fetch: f, mem: { "cratos:config": { sab: { gigsObrigacaoRealizada: { ativo: true } } } } });
+    e.P.renderSemProcesso();
+    await e.P.abrirLoteSab();
+    e.d.querySelector("#cx-lote-dia").value = "2026-11-12";
+    e.d.querySelector("#cx-lote-ir").click();
+    await espera(() => e.d.querySelector("#cx-lote-confirmar"), 8000);
+    const c = e.d.querySelector("#cx-lote-confirmar");
+    const caixas = Array.from(c.querySelectorAll(".cx-lote-proc"));
+    checar(caixas.length === 2 && caixas.every((x) => x.checked),
+      "(1.10.0) lote: cada processo da confirmação tem a sua caixa, já marcada");
+    const links = Array.from(c.querySelectorAll("a[href]"));
+    checar(links.length === 2 && links.some((a) => /\/pjekz\/processo\/555\/detalhe$/.test(a.getAttribute("href"))) &&
+      links.every((a) => a.getAttribute("target") === "_blank" && /noopener/.test(a.getAttribute("rel") || "")),
+      "(1.10.0) lote: o número do processo é link para o processo no PJe (nova aba)");
+    const ir = c.querySelector("#cx-lote-confirmar-ir");
+    const rAmb = c.querySelector('input[name="cx-vis"][value="ambos"]');
+    rAmb.checked = true; rAmb.onchange();
+    if (caixas.length !== 2) {
+      ["(1.10.0) lote: desmarcar atualiza o botão (conta só os marcados)", "(1.10.0) lote: com nenhum processo marcado, o botão trava",
+        "⛔ (1.10.0) lote: o processo desmarcado fica de fora por inteiro (sem minuta, sem GIGS, sem marca de juntado)",
+        "(1.10.0) lote: o relatório diz quem ficou de fora por escolha; o marcado segue o fluxo normal"].forEach((d) => checar(false, d));
+    } else {
+    const cxP1 = caixas.find((x) => x.dataset.num === P1.numero);
+    cxP1.checked = false; cxP1.onchange();
+    checar(/Juntar nos 1 processo\(s\)/.test(ir.textContent) && !ir.disabled, "(1.10.0) lote: desmarcar atualiza o botão (conta só os marcados)");
+    caixas.forEach((x) => { x.checked = false; x.onchange(); });
+    checar(ir.disabled, "(1.10.0) lote: com nenhum processo marcado, o botão trava");
+    const cxP2 = caixas.find((x) => x.dataset.num === P2.numero);
+    cxP2.checked = true; cxP2.onchange();
+    ir.click();
+    await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.d.querySelector("#cx-lote-sab-area").textContent), 8000);
+    const txt = e.d.querySelector("#cx-lote-sab-area").textContent;
+    checar(!f.chamadas.some((x) => /\/processos\/id\/555\//.test(x.caminho)) &&
+      !f.chamadas.some((x) => /pje-gigs-api\/api\/atividade$/.test(x.caminho)) &&
+      !e.msgs.some((m) => (m.tipo === "diario_marcar_juntado" || m.tipo === "processo_aba") && m.numProcesso === P1.numero),
+      "⛔ (1.10.0) lote: o processo desmarcado fica de fora por inteiro (sem minuta, sem GIGS, sem marca de juntado)");
+    checar(/deixado de fora por escolha do servidor/.test(txt) && /1 deixado\(s\) de fora/.test(txt) && /rascunho/.test(txt),
+      "(1.10.0) lote: o relatório diz quem ficou de fora por escolha; o marcado segue o fluxo normal");
+    }
+  }
+
+  /* 5f. (1.10.0, 30/11) Assinatura assistida: fechar a janela segue; janela barrada → botão */
+  {
+    const salvoTL = JSON.parse(JSON.stringify(TIMELINE));
+    const e = montarPainel(SRC, { responder: fundoSimulado(), fetch: fetchFalso() });
+    const st = e.w.setTimeout.bind(e.w);
+    e.w.setTimeout = (fn, ms) => st(fn, Math.min(ms || 0, 5));     // os ciclos de espera, em ms
+    e.P.renderSemProcesso();
+    await e.P.abrirLoteSab();
+    const zona = e.d.createElement("div"); zona.id = "cx-lote-assinatura";
+    e.d.querySelector("#cx-lote-sab-area").appendChild(zona);
+    const janelas = [];
+    let barrar = 0;
+    e.w.open = (url) => { if (barrar > 0) { barrar--; janelas.push(null); return null; } const j = { url, closed: false }; janelas.push(j); return j; };
+    const fila = [
+      { numero: P1.numero, idPJe: 555, idMinuta: 7001 },
+      { numero: P2.numero, idPJe: 556, idMinuta: 7002 },
+      { numero: P3.numero, idPJe: 557, idMinuta: 7003 },
+    ];
+    const pr = e.P.assinaturaAssistida(fila);
+    /* 1ª: assina e fecha logo em seguida → conta como assinada */
+    await espera(() => janelas.length === 1);
+    TIMELINE[555] = (TIMELINE[555] || []).concat([{ id: 7001, idSignatario: 9, titulo: "Sisbajud (transferência)", ativo: true, anexos: [] }]);
+    janelas[0].closed = true;
+    /* 2ª: fecha sem assinar → segue para a próxima, sem travar */
+    const andou2 = await espera(() => janelas.length === 2, 3000);
+    barrar = 1;                                    // a 3ª janela, o Firefox barra
+    if (andou2) janelas[1].closed = true;
+    const andou3 = await espera(() => janelas.length === 3, 3000);
+    checar(andou2 && andou3, "⛔ (1.10.0) assinatura: fechar a janela sem assinar segue para a próxima (a fila não trava)");
+    const botao = await espera(() => e.d.querySelector("#cx-ass-abrir"), 2000);
+    checar(botao && janelas[2] === null && /a janela não abriu/.test(zona.textContent),
+      "(1.10.0) assinatura: janela barrada → aviso e botão \"Abrir a minuta\"");
+    if (botao) e.d.querySelector("#cx-ass-abrir").click();
+    const abriu = await espera(() => janelas.length === 4 && janelas[3], 2000);
+    checar(abriu && /\/pjekz\/processo\/557\/documento\/anexar$/.test(janelas[3].url), "(1.10.0) assinatura: o clique em \"Abrir a minuta\" abre a minuta certa");
+    TIMELINE[557] = [{ id: 7003, idSignatario: 9, titulo: "x", ativo: true, anexos: [] }];
+    await Promise.race([pr, new Promise((r) => setTimeout(r, 3000))]);
+    const fimTxt = zona.textContent;
+    checar(/Assinatura assistida encerrada/.test(fimTxt) && /0000999-99\.2026\.5\.18\.0008: assinado/.test(fimTxt) && /0000777-77\.2026\.5\.18\.0008: assinado/.test(fimTxt),
+      "(1.10.0) assinatura: assinou e fechou a janela → conta como assinada (e a aberta pelo botão também)");
+    checar(/janela fechada sem assinar — a minuta continua no processo/.test(fimTxt) && /1 minuta\(s\) continuam no processo sem assinatura/.test(fimTxt),
+      "(1.10.0) assinatura: o resumo separa a minuta que ficou sem assinatura");
+    Object.keys(TIMELINE).forEach((k) => delete TIMELINE[k]); Object.assign(TIMELINE, salvoTL);
   }
   fim();
 })().catch((e) => { checar(false, "exceção: " + (e && e.stack || e)); fim(); });

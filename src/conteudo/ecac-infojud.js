@@ -70,7 +70,8 @@ function injetarGrampoEcac() {
     console.error("CRATOS/INFOJUD: falha ao injetar o grampo de alerta:", e);
   }
 }
-injetarGrampoEcac();
+/* 1.10.0 (parecer da STI, M5): só com a extensão ligada (ou quando for ligada). */
+Store.quandoLigada(injetarGrampoEcac);
 
 window.addEventListener("cratos:ecac:alerta", (ev) => {
   let dados = null;
@@ -255,6 +256,22 @@ function pedidoJaIncluso(tipo, ano, dataIni) {
     }
   }
   return false;
+}
+
+/* 1.10.0 — o envio automático depende da Preferência (desligada de fábrica). */
+function envioAutomaticoLigado(cfg) {
+  const e = cfg && cfg.enviarAutomatico;
+  return !!(e && (e === true || e.ativo === true));
+}
+
+/* 1.10.0 — para antes do "Enviar" e diz à pessoa o que conferir. */
+function aguardarEnvioDaPessoa(parte, temMaisLotes) {
+  try { if (typeof CratosOverlay !== "undefined") CratosOverlay.esconder(); } catch (e) { /* nada */ }
+  const quem = (parte && (parte.nomeAbrev || parte.ni)) || "a parte";
+  CratosFaixa.alertar("infojud",
+    `os pedidos de ${quem} estão na tela. Confira e clique em ENVIAR — o envio é seu. ` +
+    `Depois do envio eu sigo sozinho para ${temMaisLotes ? "o próximo lote desta parte" : "a próxima parte"}.`);
+  console.log("CRATOS/INFOJUD: pedidos montados; aguardando o Enviar da pessoa.");
 }
 
 async function clicarEnviar() {
@@ -1104,7 +1121,15 @@ async function iniciarRegistroEcac() {
     } else {
       await avancarParte(fila, parte);   // zera lotePedidos/loteOffset lá dentro
     }
-    await clicarEnviar();
+    /* 1.10.0 (parecer da STI, A1): o "Enviar" só é automático por escolha expressa
+       do usuário nas Preferências. Desligado (padrão), a extensão PARA aqui, com os
+       pedidos na tela; o clique da pessoa leva ao msgsolicitacao.asp, e o ramo de
+       confirmação segue a fila exatamente como seguia depois do clique automático. */
+    if (envioAutomaticoLigado(fila.config)) {
+      await clicarEnviar();
+    } else {
+      aguardarEnvioDaPessoa(parte, temMaisLotes);
+    }
     // Após Enviar → msgsolicitacao.asp; lá o ramo de confirmação consulta a fila e,
     // havendo próxima parte, navega por GET para uma nova solicitacao.asp (sem Voltar).
   } catch (e) {

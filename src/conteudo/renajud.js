@@ -48,7 +48,8 @@
    * sistema devolveu. Título e texto dizem isso, e só se emite a partir de
    * resposta de SUCESSO — erro de servidor nunca vira certidão.
    */
-  (function injetarGrampo() {
+  /* 1.10.0 (parecer da STI, M5): só com a extensão ligada (ou quando for ligada). */
+  Store.quandoLigada(function injetarGrampo() {
     try {
       const s = document.createElement("script");
       s.src = browser.runtime.getURL("conteudo/renajud-api.js");
@@ -57,7 +58,7 @@
     } catch (e) {
       console.warn("CRATOS/RENAJUD: não consegui injetar o grampo de API:", e.message);
     }
-  })();
+  });
 
   /* Uma folha por ATO, não por carregamento de página: hoje o RENAJUD faz um
      executado por vez (dívida técnica nº 4), mas quando isso mudar a guarda

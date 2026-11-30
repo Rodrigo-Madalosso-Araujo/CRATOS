@@ -51,7 +51,8 @@
     carregando: "mat-progress-bar, app-loader .loading",
   };
 
-  injetarGrampo();
+  /* 1.10.0 (parecer da STI, M5): só com a extensão ligada (ou quando for ligada). */
+  Store.quandoLigada(injetarGrampo);
 
   /* Fila de UMA resposta: a confirmação da ordem, vinda do grampo. */
   let aguardandoOrdem = null;

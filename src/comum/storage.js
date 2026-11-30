@@ -40,6 +40,31 @@ if (typeof globalThis.CRATOS_NS === "undefined") {
     return (await this.get("extensao_ligada")) !== false;
   },
 
+  /* 1.10.0 (parecer da STI, M5) — os GRAMPOS (scripts que leem as respostas da página
+     do convênio) só entram com a extensão LIGADA. Até a 1.9.9, cinco deles entravam em
+     todo carregamento, mesmo com o interruptor em "Desligado" — e desligar não servia de
+     "modo de segurança" se um site oficial parasse de funcionar. Agora: confere o
+     interruptor antes de injetar e, se estiver desligado, espera ele ser LIGADO (sem
+     precisar recarregar a aba). Injeta uma vez só por página. Ligado, nada muda. */
+  quandoLigada(injetar) {
+    let feito = false;
+    const tentar = async () => {
+      if (feito) return;
+      let ok = false;
+      try { ok = await this.ligada(); } catch (e) { ok = false; }
+      if (!ok || feito) return;
+      feito = true;
+      try { injetar(); } catch (e) { /* o injetor registra a própria falha */ }
+    };
+    tentar();
+    try {
+      const chave = this._k("extensao_ligada");
+      browser.storage.onChanged.addListener((mud) => {
+        if (!feito && mud && Object.prototype.hasOwnProperty.call(mud, chave)) tentar();
+      });
+    } catch (e) { /* sem onChanged: vale o que foi decidido no carregamento */ }
+  },
+
   /* MARCO IRREVERSÍVEL (1.9.3). Gravado pelo convênio no ponto a partir do qual o
      pedido PODE ter chegado ao sistema: o CRATOS vai clicar em enviar, ou entregou o
      formulário pronto para a confirmação do usuário. O painel lê para decidir o
@@ -85,6 +110,40 @@ if (typeof globalThis.CRATOS_NS === "undefined") {
   if (typeof module !== "undefined") { module.exports = { Store, CHAVES, CRATOS_NS }; }
 
 } // fim do guard de idempotência
+
+/* ═══ LOGS DETALHADOS SÓ SOB DEMANDA (1.10.0, parecer da STI, B4) ═══════════════
+ * O CRATOS escreve no console do navegador o passo a passo de cada convênio (com
+ * número de processo e endereços; nomes já saem mascarados pelo CratosMascara).
+ * Isso ajuda a investigar problema de campo, mas não precisa ficar ligado sempre.
+ * Agora `console.log` e `console.debug` só escrevem com a Preferência "Diagnóstico →
+ * Registrar mensagens detalhadas" LIGADA (desligada de fábrica). Avisos e erros
+ * (`console.warn`/`console.error`) continuam sempre.
+ * Só vale em contexto de extensão com página (content script, fundo, Preferências):
+ * fora disso (testes em Node) não toca em nada. Melhor-esforço: se o console não
+ * aceitar a troca, os logs seguem como antes. */
+if (typeof globalThis.__cratosLogs === "undefined" && typeof document !== "undefined" &&
+    typeof browser !== "undefined" && browser && browser.storage && browser.storage.local) {
+  globalThis.__cratosLogs = { ligado: false };
+  try {
+    const estado = globalThis.__cratosLogs;
+    const c = globalThis.console;
+    const origLog = c.log, origDebug = c.debug;
+    c.log = function () { if (estado.ligado) return origLog.apply(c, arguments); };
+    c.debug = function () { if (estado.ligado) return origDebug.apply(c, arguments); };
+    const ler = async () => {
+      try {
+        const r = await browser.storage.local.get("cratos:config");
+        const cfg = (r && r["cratos:config"]) || {};
+        const t = cfg.diagnostico && cfg.diagnostico.logsDetalhados;
+        estado.ligado = !!(t && t.ativo === true);
+      } catch (e) { /* fica como está */ }
+    };
+    ler();
+    try {
+      browser.storage.onChanged.addListener((mud) => { if (mud && Object.prototype.hasOwnProperty.call(mud, "cratos:config")) ler(); });
+    } catch (e) { /* sem onChanged: vale a leitura inicial */ }
+  } catch (e) { /* console imutável: logs seguem como antes */ }
+}
 
 /* ═══ CratosHTML — montagem SEGURA de HTML (1.5.5) ════════════════════════════
  * Endurecimento pedido na análise da Divisão de Segurança Cibernética (chamado

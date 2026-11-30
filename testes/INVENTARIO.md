@@ -18,7 +18,44 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (24/11/2026 — 1.9.9: CENSEC com data final até ontem; para quando o formulário recusa um campo): 57 suítes, 1633 asserções
+### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
+
+>>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
+    ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
+    nova `visibilidade`; "Diagnóstico" ligado) e passam nas duas versões.
+    · nova `teste-sab-baixa-assistida.js` (15) — C2: a baixa clica em "Interromper", preenche a justificativa e
+      PARA; não clica em "Confirmar"; o marco nasce quando a situação muda; sem mudança em 10 min, para e diz que
+      nada foi interrompido se ninguém confirmou. 30/11 (achado no teste ao vivo): se a leitura da situação de
+      referência falha, tenta de novo; sem referência, para ANTES do "Interromper" (antes, a referência vazia
+      fazia a 1ª leitura boa contar como "mudou" → certidão de baixa sem interrupção). As 5 asserções novas
+      reprovam a 1.10.0 de 27/11.
+    · nova `teste-infojud-envio.js` (9) — A1: Preferência "Enviar os pedidos automaticamente" desligada de
+      fábrica; desligada, para antes do "Enviar" (faixa + overlay fora); ligada, envia; o único clique fica atrás
+      da Preferência.
+    · nova `teste-juntada-resumo.js` (12) — A2: resumo antes da minuta (tipo, anexos sigilosos, visibilidade);
+      sem escolha, nada marcado e "Criar minuta" travado; Cancelar não cria; a visibilidade aplicada é a
+      escolhida; escolha guardada vem marcada; juntada automática desligada; migração apaga a escolha antiga.
+    · nova `teste-opcoes-escolha.js` (8, 30/11) — a aba de Preferências aberta acompanha a escolha que o painel
+      guarda (visibilidade da juntada) e, ao salvar, escolha sem nada marcado NÃO apaga a guardada; sem escolha
+      em lugar nenhum, nada é inventado. 3 asserções reprovam a versão anterior (as outras 5 guardam o resto).
+    · nova `teste-homologacao-1-10-0.js` (17) — M5 (grampos só com o interruptor ligado, e entram ao ligar), M3
+      (aviso do movimento 11382 ao marcar o SAB), B4 (logs detalhados só com "Diagnóstico"), B2 (lockfile).
+    · `teste-sniper.js` (+6) — A1: início pela pessoa como padrão; certidão diz quem iniciou. As seções antigas
+      exercitam o início automático (ligado na config do harness).
+    · `teste-canp.js` (+2) — M1: só a chave `AUTH_TOKEN` (sessão e local), token cru; outra chave não é lida.
+    · `teste-primeiros-passos.js` (4a reescrita) — C1: sem update_url, sem botão, sem leitura; estrutura desligada.
+    · `teste-ccs-requisicao.js` — M3: chip do CCS desligado de fábrica.
+    · `teste-sab-respostas.js` (+3) — A2/J3: confirmação única do lote; cancelar não cria nada.
+      30/11 (teste ao vivo), +11 (reprovam a 1.10.0 de 27/11): na confirmação, caixa por processo (marcada) e
+      número como link para o processo; desmarcado fica de fora por inteiro (sem minuta, GIGS nem marca de
+      juntado) e aparece no relatório; assinatura assistida: fechar a janela segue para a próxima, "assinou e
+      fechou" conta como assinada, janela barrada ganha o botão "Abrir a minuta".
+    · `teste-juntada-anexos.js`, `teste-seguranca-html.js`, `teste-infojud-entrada-colheita.js`,
+      `teste-config-io.js`, `teste-painel-refazer.js` — visibilidade sem padrão, resumo escapado, juntada
+      automática desligada, chave nova `visibilidade`, marco da baixa do SAB após a confirmação da pessoa.
+    · `teste-cnib.js` — o harness liga "Diagnóstico" (a suíte usa o log como evidência).
+
+### Até a 1.9.9 (24/11/2026 — CENSEC com data final até ontem; para quando o formulário recusa um campo): 57 suítes, 1633 asserções
 
 >>> 1.9.9 (24/11): uma suíte nova, que reprova a 1.9.8.
     · nova `teste-censec-ontem.js` (15): períodos prontos até ONTEM (N anos exatos; 29/02 e virada do ano);

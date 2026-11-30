@@ -1044,6 +1044,17 @@
       if (lidas % 20 === 0) dizer(html`<div style="color:#9a9a9a">Lendo as ordens… ${String(lidas)} de ${String(alvo.length)} determinações</div>`);
     });
     const grupos = SAB.agruparPorProcesso(achadas);
+    /* 1.10.0 (parecer da STI, A2/J3) — CONFIRMAÇÃO ÚNICA antes de criar qualquer minuta:
+       a lista de processos, o tipo de documento e a visibilidade às partes. Sem o clique,
+       nada é criado. */
+    let polosLote = null;
+    let escolhidos = null;
+    if (grupos.length) {
+      const escolha = await confirmarLoteSab(area, grupos, modo, diaBr);
+      if (!escolha) { dizer(html`<span style="color:#9a9a9a">Cancelado: nada foi juntado.</span>`); return; }
+      polosLote = escolha.polos;
+      escolhidos = escolha.numeros;
+    }
     const rel = [];
     const assinar = [];
     const familia = modo === "certidao" ? "sab_respostas" : "sab_transferencia";
@@ -1056,6 +1067,9 @@
       const g = grupos[gi];
       const linha = { numero: g.numero, idPJe: g.idPJe, juntados: [], obtidos: [], aguardando: [], ja: [], conferir: [], falhas: [], alertas: [], gigs: null };
       rel.push(linha);
+      /* 1.10.0 (teste ao vivo, 30/11): desmarcado na confirmação → pulado POR INTEIRO.
+         Sem minuta, sem GIGS e SEM marcar como juntado: volta na próxima coleta do dia. */
+      if (escolhidos && !escolhidos.has(g.numero)) { linha.deixado = true; continue; }
       dizer(html`<div style="color:#9a9a9a">Processo ${String(gi + 1)} de ${String(grupos.length)}: ${SAB.numeroCnj(g.numero)}…</div>`);
       try {
         if (!g.idPJe) throw new Error("o SAB não informou o id do processo no PJe");
@@ -1095,7 +1109,7 @@
         }
         const cert = await certidaoDoGrupo(g.numero, familia, grupo, arquivos);
         if (!cert) throw new Error("os arquivos não chegaram ao diário a tempo; rode de novo");
-        const jr = await juntarCertidao(Number(g.idPJe), cert, g.numero);
+        const jr = await juntarCertidao(Number(g.idPJe), cert, g.numero, { polos: polosLote });
         await browser.runtime.sendMessage({ tipo: "diario_marcar_juntado", numProcesso: g.numero, familia, grupo });
         const an = (jr && jr.anexos) || { anexados: [], falharam: [] };
         try { await browser.runtime.sendMessage({ tipo: "cofre_remover", numProcesso: g.numero, nomes: an.anexados }); } catch (e) {}
@@ -1115,6 +1129,54 @@
     renderRelatorioLoteSab(diaBr, rel, assinar, falhasLeitura, grupos.length);
   }
 
+  /* 1.10.0 — a confirmação do lote. Resolve os polos escolhidos, ou null (cancelado). */
+  async function confirmarLoteSab(area, grupos, modo, diaBr) {
+    let atual = "";
+    try { atual = (((await Store.get(CHAVES.config)) || {}).juntada || {}).visibilidade || ""; } catch (e) { atual = ""; }
+    if (!polosDaEscolha(atual)) atual = "";
+    const tipo = modo === "certidao" ? "Certidão (certidão consolidada + respostas)" : "Sisbajud (transferência)";
+    /* 1.10.0 (teste ao vivo, 30/11): cada processo com a sua caixa (já marcada) e o número
+       como link para o processo no PJe. Quem confere pode abrir o processo, mexer na ordem
+       no SISBAJUD e deixar aquele processo de fora. Resolve { polos, numeros } ou null. */
+    return new Promise((resolve) => {
+      CratosHTML.definir(area, html`<div id="cx-lote-confirmar" style="border:1px solid #facc15;border-radius:6px;padding:8px;color:#e8e8e8">
+        <div style="font-weight:600">Confira antes de juntar</div>
+        <div style="margin-top:4px">Transferências de ${diaBr}: ${String(grupos.length)} processo(s). Nos que tiverem resposta nova, o CRATOS cria uma
+          minuta "${tipo}" com os relatórios do SAB (anexos <b>sigilosos</b>). Nenhuma é assinada.</div>
+        <div style="color:#9a9a9a;margin-top:4px">Desmarque o processo que não deve receber juntada agora: ele fica de fora e volta na próxima coleta deste dia.</div>
+        <div style="margin-top:4px;max-height:160px;overflow:auto">${grupos.map((g) =>
+          html`<label style="display:flex;gap:6px;align-items:center;cursor:pointer">
+            <input type="checkbox" class="cx-lote-proc" data-num="${String(g.numero)}" checked>
+            <span>${linkProcessoLote(g)} <span style="color:#9a9a9a">— ${String(g.itens.length)} ordem(ns)</span></span>
+          </label>`)}</div>
+        ${htmlEscolhaVisibilidade(atual)}
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="cx-acao" id="cx-lote-confirmar-ir"${atual ? "" : " disabled"}>Juntar nos ${String(grupos.length)} processo(s)</button>
+          <button class="cx-acao" id="cx-lote-confirmar-cancelar" style="background:#1a1a1a;border:1px solid #6b7280;color:#e8e8e8">Cancelar</button>
+        </div>
+      </div>`);
+      const caixa = area.querySelector("#cx-lote-confirmar");
+      const ir = caixa.querySelector("#cx-lote-confirmar-ir");
+      const marcados = () => Array.from(caixa.querySelectorAll(".cx-lote-proc:checked")).map((c) => c.dataset.num);
+      const sincronizar = () => {
+        const n = marcados().length;
+        ir.textContent = `Juntar nos ${n} processo(s)`;
+        ir.disabled = !n || !lerEscolhaVisibilidade(caixa);
+      };
+      caixa.querySelectorAll('input[name="cx-vis"]').forEach((r) => { r.onchange = sincronizar; });
+      caixa.querySelectorAll(".cx-lote-proc").forEach((c) => { c.onchange = sincronizar; });
+      caixa.querySelector("#cx-lote-confirmar-cancelar").onclick = () => resolve(null);
+      ir.onclick = async () => {
+        const v = lerEscolhaVisibilidade(caixa);
+        const polos = polosDaEscolha(v);
+        const numeros = new Set(marcados());
+        if (!polos || !numeros.size) return;
+        await guardarEscolhaVisibilidade(caixa, v);
+        resolve({ polos, numeros });
+      };
+    });
+  }
+
   /* 1.9.8 (Rodrigo, 23/11): no relatório do lote, o número do processo é LINK para o
      processo no PJe deste tribunal (detalhe), aberto em outra aba. Sem o id do PJe, fica
      só o número, como antes. O id vem do próprio PJe (só dígitos), nunca de texto livre. */
@@ -1131,6 +1193,7 @@
     const juntou = rel.filter((l) => l.minuta);
     const cartao = (l) => html`<div style="border:1px solid #333;border-radius:6px;padding:6px;margin:4px 0">
       <div style="color:#e8e8e8;font-weight:600">${linkProcessoLote(l)}</div>
+      ${l.deixado ? html`<div style="color:#9a9a9a">deixado de fora por escolha do servidor: nada foi juntado nem marcado; volta na próxima coleta deste dia.</div>` : ""}
       ${l.juntados.length ? html`<div style="color:#4ade80">✓ juntado (minuta): ${l.juntados.join(", ")}</div>` : ""}
       ${!l.minuta && l.obtidos.length ? html`<div style="color:#facc15">NÃO juntado (veja o motivo abaixo; rode de novo depois de resolver): ${l.obtidos.join(", ")}</div>` : ""}
       ${l.ja.length ? html`<div style="color:#9a9a9a">já nos autos: ${l.ja.join(", ")}</div>` : ""}
@@ -1141,7 +1204,7 @@
       ${l.falhas.length ? html`<div class="cx-erro">${listaBrSab(l.falhas)}</div>` : ""}
     </div>`;
     CratosHTML.definir(area, html`
-      <div style="color:#e8e8e8;font-weight:600">Respostas SAB de ${diaBr}: ${String(total)} processo(s) com transferência; ${String(juntou.length)} com juntada.</div>
+      <div style="color:#e8e8e8;font-weight:600">Respostas SAB de ${diaBr}: ${String(total)} processo(s) com transferência; ${String(juntou.length)} com juntada${rel.some((l) => l.deixado) ? `; ${rel.filter((l) => l.deixado).length} deixado(s) de fora por escolha do servidor` : ""}.</div>
       ${falhasLeitura.length ? html`<div class="cx-erro">Não consegui ler as ordens de ${String(falhasLeitura.length)} determinação(ões) (nº ${falhasLeitura.join(", ")}). Elas NÃO foram verificadas: rode de novo.</div>` : ""}
       ${!total ? html`<div style="color:#9a9a9a">Nenhuma ordem com transferência nesse dia.</div>` : ""}
       ${rel.map(cartao)}
@@ -1154,35 +1217,65 @@
 
   /* ASSINATURA ASSISTIDA: abre a minuta de cada processo numa janela nomeada e espera
      a assinatura aparecer na timeline (o documento com `idSignatario`). Quem assina é
-     a pessoa, na tela do PJe; aqui só se navega. "Pular" e "Parar" a qualquer tempo. */
+     a pessoa, na tela do PJe; aqui só se navega. "Pular" e "Parar" a qualquer tempo.
+     1.10.0 (teste ao vivo, 30/11): FECHAR a janela também segue para a próxima — quem
+     desiste de assinar uma minuta não trava o resto. Antes de seguir, uma última leitura
+     separa "assinou e fechou" de "fechou sem assinar" (a minuta continua no processo).
+     Se o Firefox barrar a janela (ela só abre sozinha enquanto é a mesma), o painel
+     oferece o botão "Abrir a minuta", e o clique da pessoa abre sem bloqueio. */
   async function assinaturaAssistida(fila) {
     const caixa = corpo.querySelector("#cx-lote-assinatura");
     const cli = SAB.cliente();
     let parar = false, pular = false;
     const feitos = [];
+    let semAssinatura = 0;
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < fila.length && !parar; i++) {
       const f = fila[i];
       pular = false;
-      window.open(`${location.origin}/pjekz/processo/${f.idPJe}/documento/anexar`, "cratos-assinatura");
-      CratosHTML.definir(caixa, html`<div style="color:#e8e8e8">Assinatura ${String(i + 1)} de ${String(fila.length)}: ${SAB.numeroCnj(f.numero)} — confira e assine na janela aberta.</div>
-        <div style="display:flex;gap:8px;margin-top:6px">
-          <button class="cx-acao" id="cx-ass-pular" style="background:#1a1a1a;border:1px solid #6b7280;color:#e8e8e8">Pular</button>
-          <button class="cx-acao" id="cx-ass-parar" style="background:#1a1a1a;border:1px solid #e11d1d;color:#e8e8e8">Parar</button>
-        </div>`);
-      caixa.querySelector("#cx-ass-pular").onclick = () => { pular = true; };
-      caixa.querySelector("#cx-ass-parar").onclick = () => { parar = true; };
-      let assinado = false;
-      while (!assinado && !pular && !parar) {
-        await new Promise((r) => setTimeout(r, 4000));
+      const url = `${location.origin}/pjekz/processo/${f.idPJe}/documento/anexar`;
+      const abrir = () => { try { return window.open(url, "cratos-assinatura") || null; } catch (e) { return null; } };
+      const jaAssinou = async () => {
         try {
           const t = await cli.timeline(f.idPJe);
           const docs = Array.isArray(t) ? t : (t && t.resultado) || [];
-          assinado = docs.some((d) => d && Number(d.id) === Number(f.idMinuta) && d.idSignatario);
-        } catch (e) { /* tenta de novo no próximo ciclo */ }
+          return docs.some((d) => d && Number(d.id) === Number(f.idMinuta) && d.idSignatario);
+        } catch (e) { return false; }   // tenta de novo no próximo ciclo
+      };
+      let janela = abrir();
+      const desenhar = () => {
+        CratosHTML.definir(caixa, html`<div style="color:#e8e8e8">Assinatura ${String(i + 1)} de ${String(fila.length)}: ${SAB.numeroCnj(f.numero)} — ${janela
+          ? "confira e assine na janela aberta. Se fechar a janela sem assinar, sigo para a próxima."
+          : "a janela não abriu (o Firefox pode tê-la bloqueado). Clique em \"Abrir a minuta\"."}</div>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            ${janela ? "" : html`<button class="cx-acao" id="cx-ass-abrir">Abrir a minuta</button>`}
+            <button class="cx-acao" id="cx-ass-pular" style="background:#1a1a1a;border:1px solid #6b7280;color:#e8e8e8">Pular</button>
+            <button class="cx-acao" id="cx-ass-parar" style="background:#1a1a1a;border:1px solid #e11d1d;color:#e8e8e8">Parar</button>
+          </div>`);
+        caixa.querySelector("#cx-ass-pular").onclick = () => { pular = true; };
+        caixa.querySelector("#cx-ass-parar").onclick = () => { parar = true; };
+        const b = caixa.querySelector("#cx-ass-abrir");
+        if (b) b.onclick = () => { janela = abrir(); if (janela) desenhar(); };
+      };
+      desenhar();
+      /* Janela barrada: espera o clique em "Abrir a minuta" (ou Pular/Parar). */
+      while (!janela && !pular && !parar) await espera(500);
+      let assinado = false, fechou = false, ciclo = 0;
+      while (janela && !assinado && !fechou && !pular && !parar) {
+        await espera(1000);
+        try { fechou = !!janela.closed; } catch (e) { fechou = false; }
+        if (fechou || ++ciclo % 4 === 0) assinado = await jaAssinou();
       }
-      feitos.push(`${SAB.numeroCnj(f.numero)}: ${assinado ? "assinado" : pular ? "pulado" : "parado"}`);
+      let como;
+      if (assinado) como = "assinado";
+      else if (fechou) { como = "janela fechada sem assinar — a minuta continua no processo"; semAssinatura++; }
+      else if (pular) { como = "pulado — a minuta continua no processo"; semAssinatura++; }
+      else { como = "parado"; }
+      feitos.push(`${SAB.numeroCnj(f.numero)}: ${como}`);
     }
-    CratosHTML.definir(caixa, html`<div style="color:#e8e8e8">Assinatura assistida encerrada.</div><div style="color:#9a9a9a">${listaBrSab(feitos)}</div>`);
+    CratosHTML.definir(caixa, html`<div style="color:#e8e8e8">Assinatura assistida encerrada.</div>
+      ${semAssinatura ? html`<div style="color:#facc15">${String(semAssinatura)} minuta(s) continuam no processo sem assinatura.</div>` : ""}
+      <div style="color:#9a9a9a">${listaBrSab(feitos)}</div>`);
   }
 
   function lerPartesMarcadas() {
@@ -1243,6 +1336,7 @@
     corpo.querySelector("#cx-voltar-modo").onclick = renderModoSelecao;
     corpo.querySelector("#cx-executar-selecionados").onclick = executarSelecionados;
     wireAvisoMaisPjeRenajud();   // aviso do MaisPJE ao marcar o RENAJUD
+    wireAvisoMovimentoSab();     // 1.10.0: o movimento 11382 do SAB, declarado ao marcar
     avisarConfigPendente();      // 1.9.2: INFOJUD sem vara → link para os Primeiros passos
 
     // Botões de reordenação
@@ -1842,7 +1936,9 @@
     const idProcesso = (processoAtual && (processoAtual.idProcesso || processoAtual.id)) || null;
     if (!numero || !idProcesso) return;
 
-    let modo = "sim";
+    /* 1.10.0 (A2): padrão "não". Ligado, o resumo aparece sozinho — e a minuta
+       continua só nascendo com o clique em "Criar minuta". */
+    let modo = "nao";
     try {
       const cfg = ((await Store.get(CHAVES.config)) || {}).juntada || {};
       if (cfg.automatica) modo = cfg.automatica;
@@ -1884,7 +1980,7 @@
       return;
     }
 
-    render(html`<div style="color:#9a9a9a">Criando a certidão no processo…</div>`);
+    render(html`<div style="color:#9a9a9a">Certidão pronta para conferir:</div>`);
     await acaoJuntar(certidoes[0], Number(idProcesso), numero);
     if (certidoes.length > 1) {
       const extra = document.createElement("div");
@@ -2190,7 +2286,7 @@
       : "o PJe deste tribunal não informou a estrutura de documento para anexar. Nada foi criado no processo.");
   }
 
-  async function juntarCertidao(idProcesso, certidao, numProcesso) {
+  async function juntarCertidao(idProcesso, certidao, numProcesso, opts) {
     /* 1) Não atropelar rascunho de outra pessoa (ou meu, de uma tentativa que
           ficou pela metade). 204 = campo livre. */
     const r0 = await CratosPje.fetchPagina(`${location.origin}${API}/processos/id/${idProcesso}/documentos/minuta/A/metadados`,
@@ -2288,10 +2384,11 @@
           polos configurados, na MINUTA + em cada anexo — antes de assinar, como
           o passo 5 já fazia com o incluidor. Falha aqui NÃO derruba a juntada:
           a minuta existe, e a visibilidade pode ser dada à mão. */
+    /* 1.10.0 (parecer da STI, A2): os polos vêm SÓ do que a pessoa confirmou no
+       resumo (ou na confirmação do lote) — nunca de um padrão. Sem polos = ninguém. */
     let visibilidade = null;
     try {
-      const cfg = ((await Store.get(CHAVES.config)) || {}).juntada || {};
-      const polos = polosDaConfig(cfg);
+      const polos = (opts && opts.polos) || { ativo: false, passivo: false };
       if (polos.ativo || polos.passivo) {
         const docIds = [meta.id].concat(anexos.idsAnexos || []);
         visibilidade = await definirVisibilidadePartes(idProcesso, docIds, polos);
@@ -2304,17 +2401,85 @@
     return { ok: true, idMinuta: meta.id, anexos, visibilidade };
   }
 
-  /* Lê a Preferência de visibilidade. Sem nada salvo, o padrão é AMBOS os polos
-     (o módulo declara os dois marcados) — para não silenciar a certidão por falta
-     de configuração. Vazio explícito ([]) = não mexe na visibilidade das partes. */
-  function polosDaConfig(cfg) {
-    const arr = Array.isArray(cfg.visibilidadePartes)
-      ? cfg.visibilidadePartes
-      : ["Polo ativo", "Polo passivo"];
-    return {
-      ativo: arr.indexOf("Polo ativo") >= 0,
-      passivo: arr.indexOf("Polo passivo") >= 0,
-    };
+  /* 1.10.0 (parecer da STI, A2) — a visibilidade NÃO tem padrão de fábrica. Lê a
+     escolha `juntada.visibilidade` ("ambos" | "ativo" | "passivo" | "nenhum"); sem
+     escolha, devolve null, e quem chama pergunta. A antiga `visibilidadePartes`
+     (dois polos marcados de saída) não é mais lida. */
+  const VISIBILIDADES = [
+    { valor: "ambos", rotulo: "Polo ativo e polo passivo (recomendado)" },
+    { valor: "ativo", rotulo: "Só o polo ativo" },
+    { valor: "passivo", rotulo: "Só o polo passivo" },
+    { valor: "nenhum", rotulo: "Nenhuma parte (só quem incluiu vê)" },
+  ];
+  function polosDaEscolha(v) {
+    switch (v) {
+      case "ambos": return { ativo: true, passivo: true };
+      case "ativo": return { ativo: true, passivo: false };
+      case "passivo": return { ativo: false, passivo: true };
+      case "nenhum": return { ativo: false, passivo: false };
+      default: return null;
+    }
+  }
+  function polosDaConfig(cfg) { return polosDaEscolha((cfg || {}).visibilidade); }
+
+  /* Bloco de escolha da visibilidade, usado no resumo da minuta e na confirmação do
+     lote. Sem escolha salva, nada vem marcado e aparece a opção de guardar. */
+  function htmlEscolhaVisibilidade(atual) {
+    return html`<div class="cx-vis" style="margin-top:6px">
+      <div style="color:#e8e8e8">Visibilidade às partes:</div>
+      ${VISIBILIDADES.map((o) => html`<label style="display:block;cursor:pointer;color:#e8e8e8">
+        <input type="radio" name="cx-vis" value="${o.valor}"${o.valor === atual ? " checked" : ""}> ${o.rotulo}</label>`)}
+      <div style="color:#9a9a9a;margin-top:2px">O sigilo protege os anexos de terceiros, não das partes, a quem a lei garante o acesso (LC 105/2001, art. 3º).</div>
+      ${polosDaEscolha(atual) ? "" : html`<label style="display:block;margin-top:4px;cursor:pointer;color:#9a9a9a">
+        <input type="checkbox" id="cx-vis-guardar" checked> guardar esta escolha nas Preferências</label>`}
+    </div>`;
+  }
+  function lerEscolhaVisibilidade(raiz) {
+    const r = raiz.querySelector('input[name="cx-vis"]:checked');
+    return r ? r.value : "";
+  }
+  async function guardarEscolhaVisibilidade(raiz, valor) {
+    const g = raiz.querySelector("#cx-vis-guardar");
+    if (!g || !g.checked || !polosDaEscolha(valor)) return;
+    try {
+      const tudo = (await Store.get(CHAVES.config)) || {};
+      tudo.juntada = Object.assign({}, tudo.juntada || {}, { visibilidade: valor });
+      await Store.set(CHAVES.config, tudo);
+    } catch (e) { /* a escolha vale para esta minuta de qualquer jeito */ }
+  }
+  /* 1.10.0 (parecer da STI, A2) — RESUMO antes de criar a minuta. Mostra o tipo do
+     documento, os anexos (todos entram sigilosos) e a visibilidade, e só segue com o
+     clique em "Criar minuta". Resolve { polos } ou null (cancelado). */
+  async function resumoDaJuntada(st, certidao) {
+    let atual = "";
+    try { atual = (((await Store.get(CHAVES.config)) || {}).juntada || {}).visibilidade || ""; } catch (e) { atual = ""; }
+    if (!polosDaEscolha(atual)) atual = "";
+    const arquivos = certidao.arquivos || [];
+    return new Promise((resolve) => {
+      CratosHTML.definir(st, html`<div id="cx-resumo-juntada" style="border:1px solid #facc15;border-radius:6px;padding:8px;color:#e8e8e8">
+        <div style="font-weight:600">Confira antes de criar a minuta</div>
+        <div style="margin-top:4px">Documento: ${certidao.tipoDocumento || "Certidão"} — "${certidao.titulo}"</div>
+        <div style="margin-top:4px">Anexos (${String(arquivos.length)}), todos <b>sigilosos</b> no PJe:</div>
+        <div style="color:#9a9a9a">${arquivos.length ? arquivos.map((n, i) => html`${i ? html`<br>` : ""}• ${n}`) : "nenhum"}</div>
+        ${htmlEscolhaVisibilidade(atual)}
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="cx-acao" id="cx-resumo-criar"${atual ? "" : " disabled"}>Criar minuta</button>
+          <button class="cx-acao" id="cx-resumo-cancelar" style="background:#1a1a1a;border:1px solid #6b7280;color:#e8e8e8">Cancelar</button>
+        </div>
+        <div style="color:#9a9a9a;margin-top:6px">A minuta não é assinada pelo CRATOS: conferir e assinar continua sendo seu.</div>
+      </div>`);
+      const caixa = st.querySelector("#cx-resumo-juntada");
+      const criar = caixa.querySelector("#cx-resumo-criar");
+      caixa.querySelectorAll('input[name="cx-vis"]').forEach((r) => { r.onchange = () => { criar.disabled = !lerEscolhaVisibilidade(caixa); }; });
+      caixa.querySelector("#cx-resumo-cancelar").onclick = () => resolve(null);
+      criar.onclick = async () => {
+        const v = lerEscolhaVisibilidade(caixa);
+        const polos = polosDaEscolha(v);
+        if (!polos) return;
+        await guardarEscolhaVisibilidade(caixa, v);
+        resolve({ polos, visibilidade: v });
+      };
+    });
   }
 
   /* Dá visibilidade=true às partes dos polos pedidos, para TODOS os documentos
@@ -2440,9 +2605,15 @@
   async function acaoJuntar(certidao, idProcesso, numProcesso) {
     const st = corpo.querySelector("#cx-juntar-status");
     const dizer = (frag) => CratosHTML.definir(st, frag);
+    /* 1.10.0 (A2): nada é criado no processo sem o clique no resumo. */
+    const escolha = await resumoDaJuntada(st, certidao);
+    if (!escolha) {
+      dizer(html`<span style="color:#9a9a9a">Cancelado: nada foi criado no processo.</span>`);
+      return;
+    }
     dizer(html`<span style="color:#9a9a9a">Criando a certidão no processo…</span>`);
     try {
-      const r = await juntarCertidao(idProcesso, certidao, numProcesso);
+      const r = await juntarCertidao(idProcesso, certidao, numProcesso, { polos: escolha.polos });
       /* `familia`, e não `tipo`: o literal já usa `tipo` para o NOME da mensagem,
          e a chave repetida silenciosamente sobrescrevia a primeira — a mensagem
          virava {tipo:"realizados"} e nunca chegava ao diário. Pego pelo teste. */
@@ -2645,10 +2816,37 @@
     sync();   // reflete o estado inicial (checkbox pode já vir marcado ao reabrir a tela)
   }
 
+  /* 1.10.0 (parecer da STI, M3) — o SAB na INCLUSÃO lança o movimento 11382 no
+     processo (é o que leva o processo ao SAB). O clique em "Executar selecionados"
+     cobre isso de forma explícita: marcado o SAB, a linha abaixo dele diz o que vai
+     acontecer. Some ao desmarcar. */
+  function wireAvisoMovimentoSab() {
+    if (modoAtual !== "inclusao") return;
+    const row = corpo.querySelector('.cx-parte[data-conv-id="SAB"]');
+    if (!row) return;
+    const cb = row.querySelector("input.cx-sel-conv");
+    if (!cb) return;
+    const sync = () => {
+      const nx = row.nextElementSibling;
+      const tem = nx && nx.classList && nx.classList.contains("cx-sab-movimento");
+      if (cb.checked && !tem) {
+        const linha = document.createElement("div");
+        linha.className = "cx-sab-movimento";
+        linha.style.cssText = "font-size:11px;color:#9a9a9a;margin:-2px 0 4px 26px;line-height:1.35";
+        linha.textContent = "Ao executar, o CRATOS lança no processo o movimento 11382, que envia o processo ao SAB " +
+          "(o mesmo lançamento que você faria à mão). A minuta da determinação, você confere e autoriza no SAB.";
+        row.parentNode.insertBefore(linha, row.nextSibling);
+      } else if (!cb.checked && tem) nx.remove();
+    };
+    cb.addEventListener("change", sync);
+    sync();
+  }
+
   /* Gancho de teste (mundo isolado: a página não enxerga). Expõe as funções
      REAIS da juntada para o harness — testar uma cópia é testar a cópia. */
   window.__cratosJuntada = { juntarCertidao, anexarPdfs, filaTemInfojud, ID_INFOJUD,
-    definirVisibilidadePartes, polosDaConfig, escolherEstrutura, linkProcessoLote };
+    definirVisibilidadePartes, polosDaConfig, polosDaEscolha, escolherEstrutura, linkProcessoLote,
+    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida };
 
   /* Gancho do ENCADEAMENTO: o harness monta uma fila, roda, e dispara os pulsos
      de conclusão via Store.set — exercitando o orquestrador REAL, não uma cópia. */
@@ -2670,6 +2868,7 @@
     setProcesso(p) { processoAtual = p; },
     maisPjePresente,
     wireAvisoMaisPjeRenajud,
+    wireAvisoMovimentoSab,
     // liga/desliga
     alternarLigado,
     aplicarEstadoLigado,
