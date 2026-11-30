@@ -302,6 +302,26 @@
         (atual && !k.newValue.opcoes.some((o) => o.valor === atual) ? " A escolha salva não está nesta lista: escolha de novo." : "");
     });
   } catch (e) { /* nada */ }
+
+  /* 1.10.0 (30/11): escolha gravada FORA desta aba (o painel guarda a visibilidade da
+     juntada) aparece marcada aqui na hora — a aba aberta não fica mostrando o velho. */
+  try {
+    browser.storage.onChanged.addListener((mud) => {
+      const k = mud[CRATOS_NS + CHAVES.config];
+      if (!k || !k.newValue) return;
+      for (const divMod of document.querySelectorAll(".modulo")) {
+        const nome = divMod.dataset.modulo;
+        const novo = k.newValue[nome] || {};
+        const velho = (k.oldValue && k.oldValue[nome]) || {};
+        for (const el of divMod.querySelectorAll('[data-tipo="escolha"]')) {
+          if (el.closest(".grupo")) continue;
+          const v = novo[el.dataset.chave];
+          if (v == null || v === velho[el.dataset.chave]) continue;
+          for (const r of el.querySelectorAll("input[type=radio]")) r.checked = r.value === v;
+        }
+      }
+    });
+  } catch (e) { /* nada */ }
   renderSobre();
 
   /* ═══ CARTÃO "SOBRE O CRATOS" ═══
@@ -614,6 +634,12 @@
         return;
       }
     }
+    /* 1.10.0 (30/11): o painel também grava Preferências (a visibilidade da juntada,
+       guardada no resumo). Uma escolha sem nada marcado AQUI não apaga a guardada:
+       botão de opção não se desmarca na tela, então "nada marcado" é "não escolhido
+       nesta aba" — e uma aba aberta antes da escolha do painel não pode apagá-la. */
+    let guardado = {};
+    try { guardado = (await Store.get(CHAVES.config)) || {}; } catch (e) { guardado = {}; }
     const config = {};
     for (const divMod of document.querySelectorAll(".modulo")) {
       const nome = divMod.dataset.modulo;
@@ -664,7 +690,8 @@
       for (const el of divMod.querySelectorAll('[data-tipo="escolha"]')) {
         if (el.closest(".grupo")) continue;
         const marcado = el.querySelector("input[type=radio]:checked");
-        config[nome][el.dataset.chave] = marcado ? marcado.value : null;
+        const antes = (guardado[nome] || {})[el.dataset.chave];
+        config[nome][el.dataset.chave] = marcado ? marcado.value : (antes == null ? null : antes);
       }
       for (const el of divMod.querySelectorAll('[data-tipo="lista"]')) {
         if (el.closest(".grupo")) continue;

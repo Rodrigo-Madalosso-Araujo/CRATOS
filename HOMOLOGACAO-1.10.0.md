@@ -2,8 +2,8 @@
 
 O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: **só** estas correções sobre a 1.9.9, nada de funcionalidade nova.
 
-- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +575 / −156 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
-- **Testes:** 61 suítes / 1709 asserções, todas verdes (eram 57 / 1633). As quatro suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
+- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +603 / −157 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
+- **Testes:** 62 suítes / 1717 asserções, todas verdes (eram 57 / 1633). As cinco suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
 - **Scanners:** `addons-linter --self-hosted` 0 erros / 0 avisos / 0 notas (no `src/` e no `.xpi`); ESLint `no-unsanitized` sem achados.
 - **Permissões e hosts:** iguais aos da 1.9.9. Nenhuma permissão nova, nenhum endereço novo. O único endereço que **saiu** é o do GitHub (atualização).
 
@@ -49,6 +49,7 @@ Os números de linha abaixo são da 1.10.0.
   - Na confirmação do lote, cada processo tem a sua **caixa de marcar** (já marcada) e o número vira **link para o processo no PJe** (nova aba). O servidor pode abrir o processo, conferir a ordem no SISBAJUD e deixar de fora o processo que não deve receber juntada agora. O desmarcado é pulado **por inteiro**: sem minuta, sem GIGS e sem marca de "juntado", e volta na próxima coleta daquele dia. O relatório final o lista como "deixado de fora por escolha do servidor" (`painel.js:1072` e `:1149`).
   - Na **assinatura assistida** (que só abre as minutas; quem assina é o servidor), **fechar a janela** de uma minuta passa a seguir para a próxima, sem travar a fila. Antes de seguir, uma última leitura separa "assinou e fechou" de "fechou sem assinar", e o resumo final aponta as minutas que ficaram no processo sem assinatura. Se o Firefox barrar a janela, o painel oferece o botão "Abrir a minuta" (`painel.js:1226`).
   - Teste: `teste-sab-respostas.js` (+11 asserções, que reprovam também a 1.10.0 de 27/11).
+- **Defeito achado na revisão do teste ao vivo (30/11/2026), corrigido:** a visibilidade guardada pelo painel podia ser apagada por uma aba de Preferências aberta antes dela. A tela de Preferências grava o formulário inteiro ao salvar, e a aba antiga mostrava a visibilidade vazia. Agora a aba aberta acompanha a escolha feita no painel (`src/opcoes/opcoes.js:310`), e, ao salvar, uma escolha sem nada marcado não apaga a guardada (l. 625 em diante). Continua sem padrão de fábrica: se nada foi escolhido em lugar nenhum, nada é gravado. Teste: `teste-opcoes-escolha.js` (novo, 8 asserções; reprova a versão anterior).
 - Testes: `teste-juntada-resumo.js` (novo), `teste-sab-respostas.js` e `teste-juntada-anexos.js`.
 
 **Esclarecimento sobre o sigilo.** O parecer trata a visibilidade às partes como "publicar o que nasceu sigiloso". São dois institutos diferentes: o **segredo de justiça do processo** e o **sigilo de um documento** dentro de um processo público (Res. CSJT 185/2017, art. 22).

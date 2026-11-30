@@ -216,7 +216,7 @@ cd testes
 node teste-<nome>.js # roda uma suíte
 ```
 
-Há **61 suítes / 1709 asserções**. A `teste-cnib.js` é lenta (~5 min, usa relógio
+Há **62 suítes / 1717 asserções**. A `teste-cnib.js` é lenta (~5 min, usa relógio
 real); as demais são rápidas. Cada suíte imprime o próprio placar. O padrão do
 projeto é que **teste novo reprove a versão anterior** — várias aceitam
 `CRATOS_SRC=<pasta do .xpi descompactado>` para serem apontadas a uma versão

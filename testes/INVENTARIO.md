@@ -18,7 +18,7 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 61 suítes, 1709 asserções
+### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
 
 >>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
     ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
@@ -35,6 +35,9 @@ método que travou todo bug real desta lista.
     · nova `teste-juntada-resumo.js` (12) — A2: resumo antes da minuta (tipo, anexos sigilosos, visibilidade);
       sem escolha, nada marcado e "Criar minuta" travado; Cancelar não cria; a visibilidade aplicada é a
       escolhida; escolha guardada vem marcada; juntada automática desligada; migração apaga a escolha antiga.
+    · nova `teste-opcoes-escolha.js` (8, 30/11) — a aba de Preferências aberta acompanha a escolha que o painel
+      guarda (visibilidade da juntada) e, ao salvar, escolha sem nada marcado NÃO apaga a guardada; sem escolha
+      em lugar nenhum, nada é inventado. 3 asserções reprovam a versão anterior (as outras 5 guardam o resto).
     · nova `teste-homologacao-1-10-0.js` (17) — M5 (grampos só com o interruptor ligado, e entram ao ligar), M3
       (aviso do movimento 11382 ao marcar o SAB), B4 (logs detalhados só com "Diagnóstico"), B2 (lockfile).
     · `teste-sniper.js` (+6) — A1: início pela pessoa como padrão; certidão diz quem iniciou. As seções antigas
