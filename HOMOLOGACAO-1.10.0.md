@@ -2,8 +2,8 @@
 
 O parecer avaliou a **1.9.9** (commit `93a2e0a`) e concluiu **NÃO APTO**, com cinco condições (C1, C2, A1, A2, A3) e recomendações (M1 a M5, B1 a B6). A **1.10.0** é a versão especial de homologação: **só** estas correções sobre a 1.9.9, nada de funcionalidade nova.
 
-- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +483 / −133 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
-- **Testes:** 61 suítes / 1693 asserções, todas verdes (eram 57 / 1633). As quatro suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
+- **Diff do código distribuído (`src/`, o que vai no `.xpi`):** 18 arquivos, +504 / −138 linhas. Arquivo `diff-1.9.9-1.10.0-src.patch`, junto desta nota.
+- **Testes:** 61 suítes / 1698 asserções, todas verdes (eram 57 / 1633). As quatro suítes novas e as asserções novas das suítes ajustadas **reprovam a 1.9.9** (`CRATOS_SRC=<src da 1.9.9>`). Lista em `testes/INVENTARIO.md`.
 - **Scanners:** `addons-linter --self-hosted` 0 erros / 0 avisos / 0 notas (no `src/` e no `.xpi`); ESLint `no-unsanitized` sem achados.
 - **Permissões e hosts:** iguais aos da 1.9.9. Nenhuma permissão nova, nenhum endereço novo. O único endereço que **saiu** é o do GitHub (atualização).
 
@@ -23,9 +23,11 @@ Os números de linha abaixo são da 1.10.0.
 
 ### C2 — A baixa do SAB confirmava a interrupção sozinha → o "Confirmar" é do servidor
 - `src/conteudo/sab.js:173` (`executarBaixaAutomatica`): o CRATOS clica em "Interromper", preenche a justificativa e **para**, com uma faixa pedindo que o servidor confira e clique em **Confirmar** (l. 213). Não existe mais `btnConfirmar.click()`.
-- Depois do clique do servidor, o CRATOS monitora a mudança de situação por até 10 minutos. O marco contra repetição nasce só quando a interrupção aparece no SAB (l. 242), e então a certidão é gerada ("procedi à interrupção", em nome do servidor).
+- Depois do clique do servidor, o CRATOS monitora a mudança de situação por até 10 minutos. O marco contra repetição nasce só quando a interrupção aparece no SAB (l. 258), e então a certidão é gerada ("procedi à interrupção", em nome do servidor).
 - Sem mudança em 10 minutos, o CRATOS para e diz que, se ninguém confirmou, nada foi interrompido.
-- Teste: `teste-sab-baixa-assistida.js` (novo).
+- **Achado no teste ao vivo (30/11/2026), corrigido nesta versão.** O defeito vinha das versões anteriores. Para saber que a interrupção foi confirmada, o CRATOS compara a situação da determinação com a lida antes de clicar em "Interromper". Até aqui, se essa primeira leitura falhasse, a referência ficava vazia e a primeira leitura boa do monitoramento contava como "mudou": sairia certidão de baixa sem interrupção nenhuma. Agora o CRATOS tenta a leitura até 3 vezes; se não conseguir, **para antes de clicar em "Interromper"** e avisa que nada foi feito e que a baixa é à mão (l. 182-199).
+- Teste: `teste-sab-baixa-assistida.js` (novo, 15 asserções). As 5 asserções do achado de 30/11 reprovam também a 1.10.0 de 27/11.
+- **Teste ao vivo (30/11):** a parada antes do "Confirmar" e a faixa foram conferidas numa determinação real. A confirmação (certidão, fechamento da aba e sequência da fila) não foi exercitada ao vivo, por falta de determinação que pudesse de fato ser interrompida, e ficou coberta pela bateria.
 
 ### A1 — INFOJUD incluía e enviava sozinho → o envio passa a ser opcional e vem DESLIGADO
 - `src/modulos/infojud.js:185`: nova Preferência **"Enviar os pedidos automaticamente"**, `padrao: { ativo: false }`.

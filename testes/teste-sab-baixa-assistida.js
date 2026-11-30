@@ -8,6 +8,9 @@
  *  3. o marco contra refazer só nasce quando a situação muda no SAB;
  *  4. aí gera a certidão e segue (concluirSab), como antes.
  *  5. sem mudança em 10 minutos: para e diz que nada foi interrompido se ninguém confirmou.
+ *  6. (teste ao vivo, 30/11) se a leitura da situação de referência falhar, tenta de
+ *     novo; sem referência, para ANTES do "Interromper". Até a 1.9.9, a referência vazia
+ *     fazia a primeira leitura boa contar como "mudou": certidão de baixa sem interrupção.
  *
  * Reprova a 1.9.9: lá o gancho __cratosSab não expõe executarBaixaAutomatica, e o
  * código clicava no "Confirmar".
@@ -54,8 +57,13 @@ function montar(situacoes) {
   w.setInterval = (fn) => { intervalos.push(fn); return intervalos.length; };
   w.clearInterval = () => {};
   let leitura = 0;
-  w.fetch = async () => ({ ok: true, status: 200, json: async () => ({ situacao: situacoes[Math.min(leitura++, situacoes.length - 1)],
-    processo: { numero: NUM }, exequente: { nome: "FULANO DE TAL" } }) });
+  /* `null` na lista = leitura que falha (rede, sessão expirada). */
+  w.fetch = async () => {
+    const sit = situacoes[Math.min(leitura++, situacoes.length - 1)];
+    if (sit === null) return { ok: false, status: 503, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ situacao: sit,
+      processo: { numero: NUM }, exequente: { nome: "FULANO DE TAL" } }) };
+  };
   w.console.log = () => {}; w.console.warn = () => {}; w.console.debug = () => {}; w.console.error = () => {};
   /* O "Interromper" abre o diálogo com a justificativa e o "Confirmar". */
   w.document.getElementById("interromper").addEventListener("click", () => {
@@ -127,6 +135,37 @@ function montar(situacoes) {
   checar(p && /não mudou em 10 minutos/.test(p.msg) && /nada foi interrompido/.test((p.o && p.o.cauda) || ""),
     "sem confirmação em 10 min: para e diz que, se ninguém confirmou, nada foi interrompido");
   checar(amb.confirmou() === 0 && !amb.msgs.some((m) => m.tipo === "sab_certidao"), "e não confirma nem certifica nada");
+}
+
+/* ── 4. a leitura de referência falha uma vez: tenta de novo e não certifica à toa ── */
+{
+  const amb = montar([null, "MONITORAMENTO", "MONITORAMENTO"]);
+  await tick();
+  const est = amb.mem["cratos:sab_estado"];
+  await amb.w.__cratosSab.executarBaixaAutomatica("904", est);
+  await tick();
+  /* ninguém confirmou: a situação continua a mesma */
+  if (amb.intervalos[0]) { await amb.intervalos[0](); await tick(); }
+  checar(!amb.msgs.some((m) => m.tipo === "sab_certidao") && !amb.mem["cratos:orq_marco"],
+    "⛔ referência falhou na 1ª leitura: sem confirmação, NÃO gera certidão de baixa (regra de ferro)");
+  checar(!!amb.w.document.querySelector("textarea.dialogo-textarea") && amb.faixa.paradas.length === 0,
+    "e, com a 2ª leitura boa, segue normalmente até a justificativa");
+}
+
+/* ── 5. a leitura de referência nunca dá certo: para antes do "Interromper" ──── */
+{
+  const amb = montar([null]);
+  await tick();
+  const est = amb.mem["cratos:sab_estado"];
+  await amb.w.__cratosSab.executarBaixaAutomatica("905", est);
+  await tick();
+  checar(!amb.w.document.querySelector("mat-dialog-container"),
+    "sem a situação de referência, NÃO clica em \"Interromper\"");
+  const p = amb.faixa.paradas[0];
+  checar(p && /não consegui ler a situação/.test(p.msg) && /Nada foi feito/.test(p.msg) && /à mão/.test(p.msg),
+    "para e diz que nada foi feito e que a baixa é à mão");
+  checar(!amb.msgs.some((m) => m.tipo === "sab_certidao") && amb.intervalos.length === 0,
+    "e não monitora nem certifica nada");
 }
 
 /* ── 3. o código não clica mais no Confirmar (varredura do fonte) ──────────── */

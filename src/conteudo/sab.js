@@ -175,12 +175,28 @@
     console.log("CRATOS/SAB baixa: preparando a interrupção de", idDeterminacao);
 
     // Baseline da situação (não dependemos de saber a string "interrompida").
+    /* 1.10.0 (teste ao vivo, 30/11/2026): até a 1.9.9, se esta leitura falhasse a
+       referência ficava vazia, e a primeira leitura boa do monitoramento contava como
+       "mudou" — certidão de baixa sem interrupção nenhuma (regra de ferro). Agora:
+       até 3 tentativas; sem a referência, o CRATOS para ANTES do "Interromper". */
+    const lerSituacao = async () => {
+      try {
+        const r = await CratosPje.fetchPagina(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
+          { headers: CratosPje.cabecalhosLeitura(_xsrfDoCookie()) });
+        if (!r.ok) return "";
+        return String((await r.json()).situacao || "").toUpperCase();
+      } catch (e) { return ""; }
+    };
     let situacaoInicial = "";
-    try {
-      const r = await CratosPje.fetchPagina(`${base}/sab-api/api/determinacoes/${idDeterminacao}`,
-        { headers: CratosPje.cabecalhosLeitura(_xsrfDoCookie()) });
-      if (r.ok) situacaoInicial = String((await r.json()).situacao || "").toUpperCase();
-    } catch (e) { /* segue */ }
+    for (let i = 0; i < 3 && !situacaoInicial; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 2000));
+      situacaoInicial = await lerSituacao();
+    }
+    if (!situacaoInicial) {
+      return CratosFaixa.parar("sab", "não consegui ler a situação da determinação no SAB. "
+        + "Nada foi feito: sem essa leitura eu não teria como saber se a interrupção foi "
+        + "confirmada. Faça a baixa à mão.");
+    }
 
     // 1) Botão "Interromper" (mat-fab flutuante).
     const btn = await _esperarElemento(

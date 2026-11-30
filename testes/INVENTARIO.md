@@ -18,14 +18,17 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11): 61 suítes, 1693 asserções
+### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajuste de 30/11): 61 suítes, 1698 asserções
 
 >>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
     ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave
     nova `visibilidade`; "Diagnóstico" ligado) e passam nas duas versões.
-    · nova `teste-sab-baixa-assistida.js` (10) — C2: a baixa clica em "Interromper", preenche a justificativa e
+    · nova `teste-sab-baixa-assistida.js` (15) — C2: a baixa clica em "Interromper", preenche a justificativa e
       PARA; não clica em "Confirmar"; o marco nasce quando a situação muda; sem mudança em 10 min, para e diz que
-      nada foi interrompido se ninguém confirmou.
+      nada foi interrompido se ninguém confirmou. 30/11 (achado no teste ao vivo): se a leitura da situação de
+      referência falha, tenta de novo; sem referência, para ANTES do "Interromper" (antes, a referência vazia
+      fazia a 1ª leitura boa contar como "mudou" → certidão de baixa sem interrupção). As 5 asserções novas
+      reprovam a 1.10.0 de 27/11.
     · nova `teste-infojud-envio.js` (9) — A1: Preferência "Enviar os pedidos automaticamente" desligada de
       fábrica; desligada, para antes do "Enviar" (faixa + overlay fora); ligada, envia; o único clique fica atrás
       da Preferência.
