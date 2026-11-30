@@ -275,4 +275,25 @@ globalThis.CratosOverlay = CratosOverlay;
 
 }
 
-if (typeof module !== "undefined") { module.exports = { CratosFaixa: globalThis.CratosFaixa, CratosOverlay: globalThis.CratosOverlay }; }
+/*
+ * CratosVez — 1.99.2 (protótipo aprovado em 30/11): a "VEZ DA PESSOA" chega ao painel.
+ *
+ * Quando um convênio para e espera o clique da pessoa (INFOJUD antes do Enviar, SNIPER
+ * antes do Iniciar investigação, SAB antes do Confirmar da interrupção), a página do
+ * convênio avisa o fundo, e o painel do processo mostra "Sua vez no X", o que conferir
+ * e em que clicar, com um botão que traz a aba do convênio para a frente.
+ * O texto é fixo por convênio: nunca nome, CPF, CNPJ ou valor (o painel anuncia em voz
+ * alta). Melhor-esforço: sem o fundo, a faixa na própria página continua dizendo tudo.
+ */
+if (typeof globalThis.CratosVez === "undefined") {
+  globalThis.CratosVez = {
+    avisar(convenio, texto) {
+      try { browser.runtime.sendMessage({ tipo: "orq_vez", convenio: String(convenio), texto: String(texto || "") }).catch(() => {}); } catch (e) { /* nada */ }
+    },
+    fim(convenio) {
+      try { browser.runtime.sendMessage({ tipo: "orq_vez_fim", convenio: String(convenio) }).catch(() => {}); } catch (e) { /* nada */ }
+    },
+  };
+}
+
+if (typeof module !== "undefined") { module.exports = { CratosFaixa: globalThis.CratosFaixa, CratosOverlay: globalThis.CratosOverlay, CratosVez: globalThis.CratosVez }; }

@@ -198,6 +198,11 @@
         + "confirmada. Faça a baixa à mão.");
     }
 
+    /* 1.99.2: a CORTINA cobre a fase automática da baixa (achar o Interromper, abrir a
+       justificativa, preencher) e sai antes da vez da pessoa: o alertar() da faixa e
+       o parar() a tiram. Sem a cortina carregada, segue igual. */
+    try { if (typeof CratosOverlay !== "undefined") CratosOverlay.mostrar("SAB: preparando a interrupção da determinação escolhida"); } catch (e) { /* nada */ }
+
     // 1) Botão "Interromper" (mat-fab flutuante).
     const btn = await _esperarElemento(
       () => _acharPorTexto(["Interromper"], "sab-botoes-fluxo-determinacao button, button"), 15000);
@@ -229,6 +234,9 @@
       + "e clique em CONFIRMAR para interromper — a interrupção é sua. Depois disso eu gero a "
       + "certidão e sigo sozinho.");
     console.log("CRATOS/SAB baixa: aguardando a pessoa confirmar a interrupção.");
+    try { if (typeof CratosOverlay !== "undefined") CratosOverlay.esconder(); } catch (e) { /* nada */ }
+    try { if (globalThis.CratosVez) globalThis.CratosVez.avisar("SAB",
+      "A justificativa está preenchida no SISBAJUD. Confira a determinação e o texto e clique em Confirmar. A interrupção é sua. Espero até 10 minutos."); } catch (e) { /* nada */ }
 
     // 3) Monitora a situação mudar em relação ao baseline -> conclui.
     const t0 = Date.now();
@@ -236,6 +244,7 @@
     const timer = setInterval(async () => {
       if (Date.now() - t0 > TIMEOUT_MS) {
         clearInterval(timer);
+        try { if (globalThis.CratosVez) globalThis.CratosVez.fim("SAB"); } catch (e) { /* nada */ }
         return CratosFaixa.parar("sab", "a situação da determinação não mudou em 10 minutos: a "
           + "interrupção não foi confirmada, ou o SAB demorou.", {
             cauda: "Se você clicou em Confirmar, confira a situação na tela antes de repetir. "
@@ -252,6 +261,7 @@
         const s = String(det.situacao || "").toUpperCase();
         if (s && s !== situacaoInicial) {
           clearInterval(timer);
+          try { if (globalThis.CratosVez) globalThis.CratosVez.fim("SAB"); } catch (e) { /* nada */ }
           console.log("CRATOS/SAB baixa: situação", situacaoInicial, "->", s, "(baixada).");
           /* 1.9.3 → 1.10.0: o marco contra refazer nasce quando a interrupção
              (confirmada pela pessoa) aparece no SAB. */

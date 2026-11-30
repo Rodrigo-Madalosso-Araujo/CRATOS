@@ -72,7 +72,10 @@ function montar(cfg) {
   const st = w.document.createElement("div");
   st.id = "cx-juntar-status";
   if (corpo) corpo.appendChild(st);
-  return { w, rede, mem, st };
+  /* 1.99.2: o resumo OCUPA O PAINEL (#cx-resumo-area no corpo), não fica dentro do status.
+     `onde` é onde procurá-lo; nas versões em que ele mora no status, é o próprio status. */
+  const onde = { querySelector: (s) => st.querySelector(s) || (corpo && corpo.querySelector(s)) };
+  return { w, rede, mem, st, onde, corpo };
 }
 
 const CERT = { tipo: "realizados", titulo: "Convênios realizados", html: "<p>CERTIDÃO FICTÍCIA</p>",
@@ -91,10 +94,10 @@ const visPost = (rede) => rede.find((x) => x.metodo === "POST" && /visibilidades
 
   /* ── 1. sem escolha salva: resumo, nada marcado, "Criar minuta" travado ── */
   {
-    const { w, rede, mem, st } = montar({});
+    const { w, rede, mem, st, onde, corpo } = montar({});
     const p = w.__cratosJuntada.acaoJuntar(CERT, 4321, "0000001-23.2026.5.18.0008");
-    await ate(() => st.querySelector("#cx-resumo-juntada"));
-    const r = st.querySelector("#cx-resumo-juntada");
+    await ate(() => onde.querySelector("#cx-resumo-juntada"));
+    const r = onde.querySelector("#cx-resumo-juntada");
     const criar = r && r.querySelector("#cx-resumo-criar");
     checar(r && /Confira antes de criar a minuta/.test(r.textContent) && /Certidão/.test(r.textContent) &&
       /Anexos \(2\), todos sigilosos/.test(r.textContent) && r.textContent.includes("FULANO FICTICIO CCS.pdf"),
@@ -117,10 +120,10 @@ const visPost = (rede) => rede.find((x) => x.metodo === "POST" && /visibilidades
 
   /* ── 2. Cancelar: nada é criado ──────────────────────────────────────── */
   {
-    const { w, rede, st } = montar({});
+    const { w, rede, st, onde } = montar({});
     const p = w.__cratosJuntada.acaoJuntar(CERT, 4321, "x");
-    await ate(() => st.querySelector("#cx-resumo-cancelar"));
-    st.querySelector("#cx-resumo-cancelar").onclick();
+    await ate(() => onde.querySelector("#cx-resumo-cancelar"));
+    onde.querySelector("#cx-resumo-cancelar").onclick();
     await p;
     checar(!criouMinuta(rede) && /Cancelado: nada foi criado/.test(st.textContent),
       "⛔ Cancelar no resumo não cria nada no processo");
@@ -128,10 +131,10 @@ const visPost = (rede) => rede.find((x) => x.metodo === "POST" && /visibilidades
 
   /* ── 3. com escolha salva: já vem marcada; "nenhum" = nenhum POST às partes ── */
   {
-    const { w, rede, st } = montar({ juntada: { visibilidade: "nenhum" } });
+    const { w, rede, st, onde } = montar({ juntada: { visibilidade: "nenhum" } });
     const p = w.__cratosJuntada.acaoJuntar(CERT, 4321, "x");
-    await ate(() => st.querySelector("#cx-resumo-juntada"));
-    const r = st.querySelector("#cx-resumo-juntada");
+    await ate(() => onde.querySelector("#cx-resumo-juntada"));
+    const r = onde.querySelector("#cx-resumo-juntada");
     const marc = r.querySelector('input[name="cx-vis"]:checked');
     checar(marc && marc.value === "nenhum" && !r.querySelector("#cx-resumo-criar").disabled && !r.querySelector("#cx-vis-guardar"),
       "com escolha salva, ela já vem marcada (e pode ser trocada ali)");

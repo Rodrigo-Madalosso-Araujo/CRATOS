@@ -382,8 +382,9 @@ function paginaExtensao(corpoHtml, mem, catalogo) {
       return a;
     };
     const sem = await abrir({ infojud: {} });
-    const av = sem.r.querySelector('.cx-parte[data-conv-id="INFOJUD"] .cx-aviso-config');
-    checar(av && /Vara do e-CAC não configurada/.test(av.textContent), "painel: INFOJUD sem vara mostra o aviso");
+    /* 1.99.2: na 2.0 o aviso fica abaixo da grade de chaves, marcado com o convênio. */
+    const av = sem.r.querySelector('.cx-aviso-config[data-conv-id="INFOJUD"]');
+    checar(av && /vara do e-CAC não está configurada/i.test(av.textContent), "painel: INFOJUD sem vara mostra o aviso");
     if (av) { av.querySelector(".cx-abrir-primeiros").click(); await tick(20); }
     checar(sem.msgs.some((m) => m && m.tipo === "abrir_primeiros"), "o link do aviso abre os Primeiros passos");
     const com = await abrir({ infojud: { vara: "001" } });

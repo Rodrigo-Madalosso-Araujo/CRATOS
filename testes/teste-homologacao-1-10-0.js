@@ -125,23 +125,23 @@ function pagina(mem0, url) {
     const okHook = P && typeof P.wireAvisoMovimentoSab === "function";
     checar(okHook, "M3: o painel tem o aviso do movimento do SAB");
     if (okHook) {
-      P.setModo("inclusao");
-      P.corpo.innerHTML = '<div class="cx-parte" data-conv-id="SAB"><label><input type="checkbox" class="cx-sel-conv" data-id="SAB"><span>SAB</span></label></div>';
-      P.wireAvisoMovimentoSab();
-      const row = P.corpo.querySelector('.cx-parte[data-conv-id="SAB"]');
-      const cb = row.querySelector("input");
-      const linha = () => { const nx = row.nextElementSibling; return nx && nx.classList.contains("cx-sab-movimento") ? nx : null; };
+      /* 1.99.2: na 2.0 o aviso é um parágrafo fixo abaixo da grade de chaves (#cx-sab-mov). */
+      const montar = (modo, marcado) => {
+        P.setModo(modo);
+        P.corpo.innerHTML = '<ul class="cx-chaves"><li class="cx-conv" data-conv-id="SAB"><label class="cx-chave"><span>SAB</span><input type="checkbox" role="switch" class="cx-sel-conv" data-id="SAB"' + (marcado ? " checked" : "") + '></label></li></ul><p class="cx-nota cx-sab-movimento" id="cx-sab-mov" hidden></p>';
+        P.wireAvisoMovimentoSab();
+        return P.corpo.querySelector("input.cx-sel-conv");
+      };
+      const cb = montar("inclusao", false);
+      const linha = () => { const a = P.corpo.querySelector("#cx-sab-mov"); return a && !a.hidden ? a : null; };
       checar(!linha(), "M3: SAB desmarcado → sem aviso");
       cb.checked = true; cb.dispatchEvent(new w.Event("change", { bubbles: true }));
       checar(linha() && /movimento 11382/.test(linha().textContent) && /envia o processo ao SAB/.test(linha().textContent),
         "⛔ M3: marcar o SAB na INCLUSÃO diz que o movimento 11382 será lançado no processo");
       cb.checked = false; cb.dispatchEvent(new w.Event("change", { bubbles: true }));
       checar(!linha(), "M3: desmarcar → o aviso some");
-      P.setModo("baixa");
-      P.corpo.innerHTML = '<div class="cx-parte" data-conv-id="SAB"><label><input type="checkbox" class="cx-sel-conv" data-id="SAB" checked><span>SAB</span></label></div>';
-      P.wireAvisoMovimentoSab();
-      const r2 = P.corpo.querySelector('.cx-parte[data-conv-id="SAB"]');
-      checar(!(r2.nextElementSibling && r2.nextElementSibling.classList.contains("cx-sab-movimento")), "M3: na BAIXA não há movimento, nem aviso");
+      montar("baixa", true);
+      checar(!linha(), "M3: na BAIXA não há movimento, nem aviso");
     }
   }
 

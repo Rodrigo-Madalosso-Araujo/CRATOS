@@ -272,6 +272,9 @@ function aguardarEnvioDaPessoa(parte, temMaisLotes) {
     `os pedidos de ${quem} estão na tela. Confira e clique em ENVIAR — o envio é seu. ` +
     `Depois do envio eu sigo sozinho para ${temMaisLotes ? "o próximo lote desta parte" : "a próxima parte"}.`);
   console.log("CRATOS/INFOJUD: pedidos montados; aguardando o Enviar da pessoa.");
+  /* 1.99.2: a vez da pessoa aparece também no painel do processo (sem nome de parte). */
+  try { if (globalThis.CratosVez) globalThis.CratosVez.avisar("INFOJUD",
+    "A página do e-CAC está liberada. Os pedidos estão na tela: confira e clique em Enviar. O envio é seu. Depois eu sigo sozinho."); } catch (e) { /* nada */ }
 }
 
 async function clicarEnviar() {
@@ -789,6 +792,7 @@ async function iniciarRegistroEcac() {
   // para uma solicitacao.asp NOVA (prova de que funciona: abrirEcacERegistrar abre
   // exatamente essa URL por GET). idx já foi incrementado antes do Enviar.
   if (url.includes("msgsolicitacao.asp")) {
+    try { if (globalThis.CratosVez) globalThis.CratosVez.fim("INFOJUD"); } catch (e) { /* nada */ }   // 1.99.2: a pessoa enviou
     await sleep(1200);
     const respConf = await browser.runtime.sendMessage({ tipo: "ecac_pronto" }).catch(() => null);
     const f = respConf && respConf.fila;

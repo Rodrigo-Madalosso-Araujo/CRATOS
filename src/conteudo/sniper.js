@@ -201,8 +201,12 @@
         await salvar(est, { fase: "aguardando_inicio" });
         CratosFaixa.mostrar("sniper", "o processo, as partes e as fontes estão marcados. Confira e clique em " +
           "INICIAR INVESTIGAÇÃO — o início é seu. Depois eu leio o resultado sozinho.", "#facc15");
+        /* 1.99.2: a vez da pessoa aparece também no painel do processo. */
+        try { if (globalThis.CratosVez) globalThis.CratosVez.avisar("SNIPER",
+          "A página do SNIPER está liberada. O processo, as partes e as fontes estão marcados: confira e clique em Iniciar investigação. O início é seu. Depois eu leio o resultado sozinho."); } catch (e) { /* nada */ }
         /* 6. a investigação criada (pelo clique da pessoa) */
         capCriar = await aguardar(() => capturas.find(ehPost), ESPERA_INICIO_PESSOA_MS);
+        try { if (globalThis.CratosVez) globalThis.CratosVez.fim("SNIPER"); } catch (e) { /* nada */ }
         if (!capCriar) throw new Error("a investigação não foi iniciada em 10 minutos. Nada foi certificado; se você " +
           "clicou em Iniciar investigação, confira no Histórico do SNIPER.");
         /* a partir daqui, recarregar a aba não pode levar a outro início */
@@ -1090,6 +1094,8 @@
   function avisar(t) { return CratosFaixa.mostrar("sniper", t, "#facc15"); }
   function cortina() { try { if (typeof CratosOverlay !== "undefined") CratosOverlay.mostrar(AVISO_CORTINA); } catch (e) { /* nada */ } }
   function tirarCortina() { try { if (typeof CratosOverlay !== "undefined") CratosOverlay.esconder(); } catch (e) { /* nada */ } }
+  /* 1.99.2: a cortina do SNIPER é a cortina inerte da 2.0 (comum/faixa.js): cobre só as
+     fases automáticas e sai antes da vez da pessoa (Iniciar investigação). */
 
   function digitos(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
   function formatarProcesso(d) {

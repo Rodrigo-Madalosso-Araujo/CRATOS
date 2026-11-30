@@ -119,7 +119,9 @@ const T18 = "https://pje.trt18.jus.br", T5 = "https://pje.trt5.jus.br";
     e.P.setModo("baixa"); e.P.renderListaConvenios();
     const antes = linhas(e);
     checar(antes.join() === "SAB,RENAJUD,SERASAJUD", "baixa com CNIB desligado: SAB, RENAJUD, SerasaJUD");
+    e.r.querySelector("#cx-reordenar").click();                  // 1.99.2: as setas ficam no modo Reordenar
     e.r.querySelectorAll(".cx-ord-down")[1].click();
+    e.r.querySelector("#cx-reordenar").click();                  // "Pronto": volta às chaves
     checar(linhas(e).join() === "SAB,SERASAJUD,RENAJUD", "▼ troca com o vizinho VISÍVEL (antes trocava com um escondido e nada mudava)");
     checar(e.P.ordem.indexOf("CNIB") >= 0 && e.P.ordem.length === 9, "a ordem salva continua com todos, inclusive o desligado");
   }

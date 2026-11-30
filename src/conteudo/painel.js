@@ -716,6 +716,7 @@
   let abaAtual = "situacao";
   let filaNaAba = null;     // "inclusao" | "baixa": a aba que mostra uma fila (rodando ou o relatório)
   let filaRodando = false;
+  let reordenando = false;   // 1.99.2: o formulário mostra a lista de ordem (▲▼) em vez das chaves
   const selConv = { inclusao: new Set(), baixa: new Set() };
   let selPartes = [];       // um booleano por parte (índice de partesAtuais)
 
@@ -757,6 +758,7 @@
   function irAba(aba, focar) {
     montarAbas();
     guardarSelecao();
+    reordenando = false;          // 1.99.2: a outra aba abre na grade de chaves
     abaAtual = ABAS.some((a) => a.id === aba) ? aba : "situacao";
     for (const a of ABAS) {
       const b = corpo.querySelector("#cx-aba-" + a.id), p = painelDaAba(a.id);
@@ -997,24 +999,27 @@
      INFOJUD sem a vara do e-CAC: o pedido sairia sem vara. Avisa na linha do convênio,
      com o link para os Primeiros passos (não bloqueia: a escolha é de quem usa). */
   async function avisarConfigPendente() {
+    /* 1.99.2: na grade de chaves, o aviso fica abaixo da grade (como o do SAB), não
+       espremido dentro do cartão do INFOJUD. */
     try {
-      const linha = corpo.querySelector('.cx-parte[data-conv-id="INFOJUD"]');
-      if (!linha || linha.querySelector(".cx-aviso-config")) return;
+      const chave = corpo.querySelector('.cx-conv[data-conv-id="INFOJUD"]');
+      const grade = chave && chave.closest(".cx-chaves");
+      if (!grade || corpo.querySelector(".cx-aviso-config")) return;
       const cfg = ((await Store.get(CHAVES.config)) || {}).infojud || {};
       if (String(cfg.vara || "").trim()) return;
-      if (linha.querySelector(".cx-aviso-config")) return;
-      const av = document.createElement("div");
-      av.className = "cx-aviso-config";
-      av.style.cssText = "flex-basis:100%;font-size:11px;color:var(--pdtx);margin:2px 0 0 24px";
-      CratosHTML.definir(av, html`⚠ Vara do e-CAC não configurada. <a href="#" class="cx-abrir-primeiros" style="color:var(--pdtx)">Abrir os Primeiros passos</a>`);
-      linha.style.flexWrap = "wrap";
-      linha.appendChild(av);
+      if (corpo.querySelector(".cx-aviso-config") || !grade.isConnected) return;
+      const av = document.createElement("p");
+      av.className = "cx-aviso cx-aviso-config";
+      av.dataset.convId = "INFOJUD";
+      CratosHTML.definir(av, html`INFOJUD: a vara do e-CAC não está configurada. <a href="#" class="cx-abrir-primeiros">Abrir os Primeiros passos</a>`);
+      grade.parentNode.insertBefore(av, grade.nextSibling);
       av.querySelector(".cx-abrir-primeiros").onclick = (ev) => {
         ev.preventDefault();
         browser.runtime.sendMessage({ tipo: "abrir_primeiros" }).catch(() => {});
       };
     } catch (e) { /* aviso nunca atrapalha o painel */ }
   }
+
 
   /* ═══ NOVIDADES DA VERSÃO (1.9.0) ═══════════════════════════════════════════
      Depois de uma atualização (o background marca `novidades_pendente`), mostra
@@ -1455,22 +1460,31 @@
     const cfg = await cfgSab();
     const modal = cfg.loteModalidade === "certidao" ? "certidao" : "resposta";
     const dia = SAB.diaUtilAnterior(new Date());
-    CratosHTML.definir(area, html`<div style="border:1px solid var(--bd);border-radius:6px;padding:8px;color:var(--fg)">
-      <label style="display:block;margin-bottom:6px">Dia das transferências:
-        <input type="date" id="cx-lote-dia" value="${dia}" style="background:var(--bg);color:var(--fg);border:1px solid var(--bd);padding:2px 4px"></label>
-      <div style="margin:6px 0 2px">Juntar nos processos:</div>
-      <label style="display:block;cursor:pointer"><input type="radio" name="cx-lote-modo" value="resposta"${modal === "resposta" ? " checked" : ""}>
-        só a resposta (documento "Sisbajud (transferência)" com os relatórios)</label>
-      <label style="display:block;cursor:pointer"><input type="radio" name="cx-lote-modo" value="certidao"${modal === "certidao" ? " checked" : ""}>
-        certidão consolidada + respostas</label>
-      <label style="display:block;margin-top:6px;cursor:pointer"><input type="checkbox" id="cx-lote-gigs"${ativoToggle(cfg.gigsObrigacaoRealizada) ? " checked" : ""}>
-        lançar atividade no GIGS quando a obrigação estiver realizada</label>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="cx-acao" id="cx-lote-ir">Buscar e juntar</button>
-        <button class="cx-acao cx-sec" id="cx-lote-cancelar">Cancelar</button>
+    /* 1.99.2 (protótipo de 30/11): o primeiro botão é "Buscar e conferir" — o clique só
+       busca; juntar vem depois da conferência (confirmarLoteSab). */
+    CratosHTML.definir(area, html`<section class="cx-lote" aria-labelledby="cx-h-lote">
+      <h2 class="cx-h2" id="cx-h-lote" tabindex="-1">Coletar respostas SAB</h2>
+      <p class="cx-det">Transferências respondidas, em lote, para vários processos.</p>
+      <div class="cx-cartao-neutro">
+        <label class="cx-campo-bloco" for="cx-lote-dia"><span class="cx-rotulo-campo">Transferências do dia</span>
+          <input type="date" id="cx-lote-dia" value="${dia}" aria-describedby="cx-lote-dia-dica"></label>
+        <p class="cx-det" id="cx-lote-dia-dica">Padrão: o dia útil anterior. Em feriado, ajuste aqui.</p>
+        <fieldset class="cx-grupo">
+          <legend>O que juntar</legend>
+          <label class="cx-rot"><input type="radio" name="cx-lote-modo" value="resposta"${modal === "resposta" ? " checked" : ""}>
+            <span>Só a resposta (minuta "Sisbajud (transferência)" com os relatórios)</span></label>
+          <label class="cx-rot"><input type="radio" name="cx-lote-modo" value="certidao"${modal === "certidao" ? " checked" : ""}>
+            <span>Certidão consolidada + respostas</span></label>
+        </fieldset>
+        <label class="cx-rot"><input type="checkbox" id="cx-lote-gigs"${ativoToggle(cfg.gigsObrigacaoRealizada) ? " checked" : ""}>
+          <span>Criar atividade no GIGS quando a obrigação for realizada<span class="cx-det" style="display:block">O alerta diz "verificar garantia do juízo", nunca "juízo garantido".</span></span></label>
       </div>
-      <div style="color:var(--fg2);margin-top:6px">Os documentos ficam como minuta em cada processo; quem assina é você (há uma assinatura assistida no fim).</div>
-    </div>`);
+      <div class="cx-botoes">
+        <button type="button" class="cx-acao cx-sec" id="cx-lote-cancelar">Cancelar</button>
+        <button type="button" class="cx-acao" id="cx-lote-ir">Buscar e conferir</button>
+      </div>
+      <p class="cx-nota">Nada é juntado sem a sua conferência. Os documentos ficam como minuta em cada processo; quem assina é você (há uma assinatura assistida no fim).</p>
+    </section>`);
     area.querySelector("#cx-lote-cancelar").onclick = () => { area.textContent = ""; };
     area.querySelector("#cx-lote-ir").onclick = () => {
       const ymd = area.querySelector("#cx-lote-dia").value;
@@ -1478,7 +1492,10 @@
       const modo = (area.querySelector('input[name="cx-lote-modo"]:checked') || {}).value === "certidao" ? "certidao" : "resposta";
       executarLoteSab(ymd, modo, area.querySelector("#cx-lote-gigs").checked, cfg);
     };
+    const h = area.querySelector("#cx-h-lote");
+    if (h && focoNoPainel()) h.focus();
   }
+
 
   async function emParalelo(itens, n, fn) {
     let i = 0;
@@ -1611,35 +1628,53 @@
     const tipo = modo === "certidao" ? "Certidão (certidão consolidada + respostas)" : "Sisbajud (transferência)";
     /* 1.10.0 (teste ao vivo, 30/11): cada processo com a sua caixa (já marcada) e o número
        como link para o processo no PJe. Quem confere pode abrir o processo, mexer na ordem
-       no SISBAJUD e deixar aquele processo de fora. Resolve { polos, numeros } ou null. */
+       no SISBAJUD e deixar aquele processo de fora. Resolve { polos, numeros } ou null.
+       1.99.2: no padrão do painel novo — grupos com legenda, o motivo do botão travado
+       escrito ao lado dele, o foco no título e o anúncio para o leitor de tela. */
     return new Promise((resolve) => {
-      CratosHTML.definir(area, html`<div id="cx-lote-confirmar" style="border:1px solid var(--pdtx);border-radius:6px;padding:8px;color:var(--fg)">
-        <div style="font-weight:600">Confira antes de juntar</div>
-        <div style="margin-top:4px">Transferências de ${diaBr}: ${String(grupos.length)} processo(s). Nos que tiverem resposta nova, o CRATOS cria uma
-          minuta "${tipo}" com os relatórios do SAB (anexos <b>sigilosos</b>). Nenhuma é assinada.</div>
-        <div style="color:var(--fg2);margin-top:4px">Desmarque o processo que não deve receber juntada agora: ele fica de fora e volta na próxima coleta deste dia.</div>
-        <div style="margin-top:4px;max-height:160px;overflow:auto">${grupos.map((g) =>
-          html`<label style="display:flex;gap:6px;align-items:center;cursor:pointer">
-            <input type="checkbox" class="cx-lote-proc" data-num="${String(g.numero)}" checked>
-            <span>${linkProcessoLote(g)} <span style="color:var(--fg2)">— ${String(g.itens.length)} ordem(ns)</span></span>
-          </label>`)}</div>
-        ${htmlEscolhaVisibilidade(atual)}
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="cx-acao" id="cx-lote-confirmar-ir"${atual ? "" : " disabled"}>Juntar nos ${String(grupos.length)} processo(s)</button>
-          <button class="cx-acao cx-sec" id="cx-lote-confirmar-cancelar">Cancelar</button>
+      CratosHTML.definir(area, html`<section id="cx-lote-confirmar" class="cx-lote" aria-labelledby="cx-h-lote-conf">
+        <h2 class="cx-h2" id="cx-h-lote-conf" tabindex="-1">Confira antes de juntar</h2>
+        <p class="cx-det">Transferências de ${diaBr}: ${String(grupos.length)} processo(s). Nada foi criado no PJe ainda.</p>
+        <p>Nos processos com resposta nova, o CRATOS cria uma minuta "${tipo}" com os relatórios do SAB, com anexos <b>sigilosos</b>. Nenhuma é assinada.</p>
+        <fieldset class="cx-grupo cx-cartao-neutro">
+          <legend id="cx-lote-procs-leg">Processos (<span id="cx-lote-nmarc">${String(grupos.length)}</span> de ${String(grupos.length)} marcados)</legend>
+          <ul class="cx-lista-sem">${grupos.map((g, i) => html`<li class="cx-lote-linha">
+            <input type="checkbox" class="cx-lote-proc" id="cx-lp-${String(i)}" data-num="${String(g.numero)}" aria-describedby="cx-lpd-${String(i)}" checked>
+            <span class="cx-lote-txt"><label class="cx-sr" for="cx-lp-${String(i)}">Juntar no processo ${SAB.numeroCnj(g.numero)}</label>${linkProcessoLote(g)}
+              <span class="cx-det" id="cx-lpd-${String(i)}">${String(g.itens.length)} ordem(ns) com transferência</span></span>
+          </li>`)}</ul>
+        </fieldset>
+        <p class="cx-det">Desmarque o processo que não deve receber juntada agora: ele fica de fora e volta na próxima coleta deste dia.</p>
+        ${htmlEscolhaVisibilidade(atual, "Vale para todas as minutas deste lote.")}
+        <p class="cx-falta" id="cx-lote-falta"${atual ? " hidden" : ""}>${atual ? "" : "Escolha a visibilidade para liberar o botão."}</p>
+        <div class="cx-botoes">
+          <button type="button" class="cx-acao cx-sec" id="cx-lote-confirmar-cancelar">Cancelar</button>
+          <button type="button" class="cx-acao" id="cx-lote-confirmar-ir" aria-describedby="cx-lote-falta"${atual ? "" : " disabled"}>Juntar nos ${String(grupos.length)} processo(s)</button>
         </div>
-      </div>`);
+      </section>`);
       const caixa = area.querySelector("#cx-lote-confirmar");
       const ir = caixa.querySelector("#cx-lote-confirmar-ir");
+      const falta = caixa.querySelector("#cx-lote-falta");
+      const nMarc = caixa.querySelector("#cx-lote-nmarc");
       const marcados = () => Array.from(caixa.querySelectorAll(".cx-lote-proc:checked")).map((c) => c.dataset.num);
       const sincronizar = () => {
         const n = marcados().length;
+        const temVis = !!lerEscolhaVisibilidade(caixa);
         ir.textContent = `Juntar nos ${n} processo(s)`;
-        ir.disabled = !n || !lerEscolhaVisibilidade(caixa);
+        ir.disabled = !n || !temVis;
+        if (nMarc) nMarc.textContent = String(n);
+        const motivo = !n ? "Marque pelo menos um processo." : !temVis ? "Escolha a visibilidade para liberar o botão." : "";
+        falta.textContent = motivo;
+        falta.hidden = !motivo;
       };
       caixa.querySelectorAll('input[name="cx-vis"]').forEach((r) => { r.onchange = sincronizar; });
-      caixa.querySelectorAll(".cx-lote-proc").forEach((c) => { c.onchange = sincronizar; });
-      caixa.querySelector("#cx-lote-confirmar-cancelar").onclick = () => resolve(null);
+      caixa.querySelectorAll(".cx-lote-proc").forEach((c) => {
+        c.onchange = () => {
+          sincronizar();
+          anunciar(`Processo ${c.checked ? "marcado" : "desmarcado, fica de fora"}. ${marcados().length} de ${grupos.length} marcados.`);
+        };
+      });
+      caixa.querySelector("#cx-lote-confirmar-cancelar").onclick = () => { anunciar("Conferência cancelada. Nada foi criado no PJe."); resolve(null); };
       ir.onclick = async () => {
         const v = lerEscolhaVisibilidade(caixa);
         const polos = polosDaEscolha(v);
@@ -1648,8 +1683,12 @@
         await guardarEscolhaVisibilidade(caixa, v);
         resolve({ polos, numeros });
       };
+      const h = caixa.querySelector("#cx-h-lote-conf");
+      if (h && focoNoPainel()) h.focus();
+      anunciar(`Confira antes de juntar. ${grupos.length} processo(s), todos marcados. ${atual ? "Visibilidade já escolhida." : "Escolha a visibilidade às partes."}`);
     });
   }
+
 
   /* 1.9.8 (Rodrigo, 23/11): no relatório do lote, o número do processo é LINK para o
      processo no PJe deste tribunal (detalhe), aberto em outra aba. Sem o id do PJe, fica
@@ -1718,18 +1757,27 @@
       };
       let janela = abrir();
       const desenhar = () => {
-        CratosHTML.definir(caixa, html`<div style="color:var(--fg)">Assinatura ${String(i + 1)} de ${String(fila.length)}: ${SAB.numeroCnj(f.numero)} — ${janela
-          ? "confira e assine na janela aberta. Se fechar a janela sem assinar, sigo para a próxima."
-          : "a janela não abriu (o Firefox pode tê-la bloqueado). Clique em \"Abrir a minuta\"."}</div>
-          <div style="display:flex;gap:8px;margin-top:6px">
-            ${janela ? "" : html`<button class="cx-acao" id="cx-ass-abrir">Abrir a minuta</button>`}
-            <button class="cx-acao cx-sec" id="cx-ass-pular">Pular</button>
-            <button class="cx-acao cx-sec" id="cx-ass-parar">Parar</button>
-          </div>`);
+        /* 1.99.2: no padrão do painel novo — título com a posição, o número, o que fazer,
+           foco no título e anúncio. Os textos da 1.10.0 continuam os mesmos. */
+        CratosHTML.definir(caixa, html`<section class="cx-ass" aria-labelledby="cx-h-ass">
+          <h3 class="cx-h3" id="cx-h-ass" tabindex="-1">Assinatura ${String(i + 1)} de ${String(fila.length)}</h3>
+          <p class="cx-ass-num">${SAB.numeroCnj(f.numero)}</p>
+          <p>${janela
+            ? "Confira e assine na janela aberta. Se fechar a janela sem assinar, sigo para a próxima."
+            : "A janela não abriu (o Firefox pode tê-la bloqueado). Clique em \"Abrir a minuta\"."}</p>
+          <div class="cx-botoes cx-botoes-quebra">
+            ${janela ? "" : html`<button type="button" class="cx-acao" id="cx-ass-abrir">Abrir a minuta</button>`}
+            <button type="button" class="cx-acao cx-sec" id="cx-ass-pular">Pular</button>
+            <button type="button" class="cx-acao cx-perigo-borda" id="cx-ass-parar">Parar</button>
+          </div>
+        </section>`);
         caixa.querySelector("#cx-ass-pular").onclick = () => { pular = true; };
         caixa.querySelector("#cx-ass-parar").onclick = () => { parar = true; };
         const b = caixa.querySelector("#cx-ass-abrir");
         if (b) b.onclick = () => { janela = abrir(); if (janela) desenhar(); };
+        const h = caixa.querySelector("#cx-h-ass");
+        if (h && focoNoPainel()) h.focus();
+        anunciar(`Assinatura ${i + 1} de ${fila.length}. ${janela ? "Confira e assine na janela aberta." : "A janela não abriu. Botão Abrir a minuta."}`);
       };
       desenhar();
       /* Janela barrada: espera o clique em "Abrir a minuta" (ou Pular/Parar). */
@@ -1747,9 +1795,13 @@
       else { como = "parado"; }
       feitos.push(`${SAB.numeroCnj(f.numero)}: ${como}`);
     }
-    CratosHTML.definir(caixa, html`<div style="color:var(--fg)">Assinatura assistida encerrada.</div>
-      ${semAssinatura ? html`<div style="color:var(--pdtx)">${String(semAssinatura)} minuta(s) continuam no processo sem assinatura.</div>` : ""}
-      <div style="color:var(--fg2)">${listaBrSab(feitos)}</div>`);
+    CratosHTML.definir(caixa, html`<section class="cx-ass${semAssinatura ? " cx-ass-pend" : " cx-ass-ok"}" aria-labelledby="cx-h-ass-fim">
+      <h3 class="cx-h3" id="cx-h-ass-fim" tabindex="-1">Assinatura assistida encerrada.</h3>
+      ${semAssinatura ? html`<p class="cx-falta">${String(semAssinatura)} minuta(s) continuam no processo sem assinatura.</p>` : ""}
+      <p class="cx-det">${listaBrSab(feitos)}</p>
+    </section>`);
+    { const h = caixa.querySelector("#cx-h-ass-fim"); if (h && focoNoPainel()) h.focus(); }
+    anunciar("Assinatura assistida encerrada." + (semAssinatura ? ` ${semAssinatura} minuta(s) continuam no processo sem assinatura.` : ""));
   }
 
   function lerPartesMarcadas(raizForm) {
@@ -1767,6 +1819,13 @@
   }
 
   /* Formulário de Incluir / Baixar: convênios (com a ordem) e partes, e o "Executar". */
+  /* 1.99.2 (protótipo aprovado em 30/11; consulta a usuários, Danilo Diniz):
+     - Convênios como CHAVES (checkbox nativo com role="switch": o NVDA diz "alternar,
+       ligado/desligado"), em grade de duas colunas na Incluir e uma por linha na Baixar
+       (o mesmo padrão nas duas abas, pedido na consulta).
+     - "Reordenar" troca a grade por uma lista numerada com ▲▼ e "Pronto" volta. A ordem
+       vale para todos os processos (CHAVE_ORDEM) e é a mesma de Preferências → "Convênios
+       em uso". O automático (INFOJUD) roda sempre primeiro, e a lista diz isso. */
   function renderForm(modo) {
     const p = painelDaAba(abaDoModo(modo));
     if (!p || filaNaAba === modo) return;
@@ -1778,15 +1837,22 @@
     const lista = conveniosOrdenados().filter((c) => modo === "inclusao" ? true : c.ops.includes("baixa"));
     const sel = selConv[modo];
     const hc = "cx-h-conv-" + modo, hp = "cx-h-partes-" + modo;
-    const itens = lista.map((c, i) => html`
-      <li class="cx-parte cx-conv" data-conv-id="${c.id}">
-        <label class="cx-rot">
-          <input type="checkbox" class="cx-sel-conv" data-id="${c.id}"${sel.has(c.id) ? " checked" : ""}${c.disponivel ? "" : " disabled"}>
-          <span>${c.label}${c.disponivel ? "" : " (em breve)"}</span>
+    const nomeCurto = (c) => String(c.label || c.id).replace(/\s*\(.*\)\s*$/, "");
+    const chaves = lista.map((c) => html`
+      <li class="cx-conv cx-chave-item" data-conv-id="${c.id}">
+        <label class="cx-chave${sel.has(c.id) ? " cx-chave-on" : ""}">
+          <span class="cx-chave-nome">${nomeCurto(c)}${c.disponivel ? "" : " (em breve)"}</span>
+          <input type="checkbox" role="switch" class="cx-sel-conv cx-trilho" data-id="${c.id}"${sel.has(c.id) ? " checked" : ""}${c.disponivel ? "" : " disabled"}>
         </label>
+      </li>`);
+    const temAuto = lista.some((c) => c.tipo === "automatico");
+    const ordemItens = lista.map((c, i) => html`
+      <li class="cx-conv cx-ord-item" data-conv-id="${c.id}">
+        <span class="cx-ord-pos" aria-hidden="true">${String(i + 1)}</span>
+        <span class="cx-ord-nome">${nomeCurto(c)}${c.tipo === "automatico" ? html`<span class="cx-det"> · roda primeiro</span>` : ""}${sel.has(c.id) ? "" : html`<span class="cx-det"> · desligado neste processo</span>`}</span>
         <span class="cx-ord">
-          <button type="button" class="cx-icone cx-ord-up" data-idx="${i}" aria-label="Mover ${c.label} para cima"${i === 0 ? " disabled" : ""}>▲</button>
-          <button type="button" class="cx-icone cx-ord-down" data-idx="${i}" aria-label="Mover ${c.label} para baixo"${i === lista.length - 1 ? " disabled" : ""}>▼</button>
+          <button type="button" class="cx-icone cx-ord-up" data-idx="${i}" aria-label="Mover ${nomeCurto(c)} para cima, posição ${String(i + 1)} de ${String(lista.length)}"${i === 0 ? " disabled" : ""}>▲</button>
+          <button type="button" class="cx-icone cx-ord-down" data-idx="${i}" aria-label="Mover ${nomeCurto(c)} para baixo, posição ${String(i + 1)} de ${String(lista.length)}"${i === lista.length - 1 ? " disabled" : ""}>▼</button>
         </span>
       </li>`);
     const muitas = partesAtuais.length > LIMITE_PARTES_NA_TELA;
@@ -1815,10 +1881,15 @@
         <p class="cx-det" id="cx-partes-nomes"></p>
         <button type="button" class="cx-acao cx-sec" id="cx-escolher-partes" aria-haspopup="dialog">Escolher partes…</button>
       </div>` : ""}
-      <h2 class="cx-h" id="${hc}">Convênios, na ordem em que vão rodar</h2>
-      <p class="cx-dica">Os automáticos rodam primeiro. Os botões ▲ ▼ mudam a ordem.</p>
-      ${itens.length ? html`<ul class="cx-lista" aria-labelledby="${hc}">${itens}</ul>`
-        : html`<p class="cx-vazio">Nenhum convênio ${modo === "inclusao" ? "" : "com baixa "}ligado. Ligue os que você usa em Preferências → "Convênios em uso".</p>`}
+      <div class="cx-h-linha">
+        <h2 class="cx-h" id="${hc}">${modo === "baixa" ? "Convênios com baixa" : "Convênios"}</h2>
+        ${lista.length > 1 ? html`<button type="button" class="cx-mini${reordenando ? " cx-mini-on" : ""}" id="cx-reordenar" aria-pressed="${reordenando ? "true" : "false"}">${reordenando ? "Pronto" : "Reordenar"}</button>` : ""}
+      </div>
+      ${!lista.length ? html`<p class="cx-vazio">Nenhum convênio ${modo === "inclusao" ? "" : "com baixa "}ligado. Ligue os que você usa em Preferências → "Convênios em uso".</p>`
+        : reordenando ? html`<p class="cx-dica" id="cx-ord-nota">A fila segue esta ordem, em todos os processos.${temAuto ? " O INFOJUD, que é automático, sempre roda primeiro." : ""}</p>
+          <ol class="cx-lista cx-ord-lista" aria-labelledby="${hc}" aria-describedby="cx-ord-nota">${ordemItens}</ol>`
+        : html`<ul class="cx-chaves${modo === "baixa" ? " cx-chaves-baixa" : ""}" aria-labelledby="${hc}">${chaves}</ul>
+          <p class="cx-nota cx-sab-movimento" id="cx-sab-mov" hidden></p>`}
       <div class="cx-form-msg" id="cx-form-msg" role="alert"></div>
       <div class="cx-rodape">
         <span class="cx-resumo" id="cx-resumo"></span>
@@ -1827,11 +1898,12 @@
       <div id="cx-confirmar"></div>`);
 
     const resumo = () => {
-      const nc = p.querySelectorAll(".cx-sel-conv:checked").length;
+      const nc = p.querySelectorAll(".cx-sel-conv").length ? p.querySelectorAll(".cx-sel-conv:checked").length : sel.size;
       const np = p.querySelectorAll(".cx-sel-parte").length ? p.querySelectorAll(".cx-sel-parte:checked").length
         : partesAtuais.length ? selPartes.filter(Boolean).length : partesSelecionadas.length;
       const r = p.querySelector("#cx-resumo");
       if (r) r.textContent = `${np} ${np === 1 ? "parte" : "partes"} · ${nc} ${nc === 1 ? "convênio" : "convênios"}`;
+      p.querySelectorAll(".cx-sel-conv").forEach((c) => { const l = c.closest(".cx-chave"); if (l) l.classList.toggle("cx-chave-on", c.checked); });
       if (muitas) {
         const marcadas = partesAtuais.filter((_, i) => selPartes[i]);
         const c = p.querySelector("#cx-partes-cont"), n = p.querySelector("#cx-partes-nomes");
@@ -1847,15 +1919,29 @@
     resumo();
     const bEscolher = p.querySelector("#cx-escolher-partes");
     if (bEscolher) bEscolher.onclick = () => abrirEscolhaPartes(bEscolher, resumo);
-    p.querySelector("#cx-executar-selecionados").onclick = () =>
-      (modo === "baixa" ? pedirConfirmacaoBaixa() : executarSelecionados());
+    p.querySelector("#cx-executar-selecionados").onclick = () => {
+      if (reordenando) { reordenando = false; guardarSelecao(); renderForm(modo); }
+      return modo === "baixa" ? pedirConfirmacaoBaixa() : executarSelecionados();
+    };
+    const bOrd = p.querySelector("#cx-reordenar");
+    if (bOrd) bOrd.onclick = () => {
+      guardarSelecao();
+      reordenando = !reordenando;
+      renderForm(modo);
+      const b = p.querySelector("#cx-reordenar");
+      if (b) b.focus();
+      anunciar(reordenando
+        ? `Reordenar. Lista com ${lista.length} convênios. Use os botões Mover para cima e Mover para baixo.`
+        : "Ordem guardada. Vale para todos os processos.");
+    };
     wireAvisoMaisPjeRenajud();   // aviso do MaisPJE ao marcar o RENAJUD
     wireAvisoMovimentoSab();     // 1.10.0: o movimento 11382 do SAB, declarado ao marcar
     avisarConfigPendente();      // 1.9.2: INFOJUD sem vara → link para os Primeiros passos
 
     /* Troca com o VIZINHO VISÍVEL (no modo baixa, ou com convênio desligado, o vizinho na
        ordem global pode estar escondido — a troca não aparecia). O foco volta para o
-       mesmo botão do convênio que andou, para quem usa teclado não se perder. */
+       mesmo botão do convênio que andou (ou para o outro, se aquele ficou travado na
+       ponta), para quem usa teclado não se perder; o anúncio diz a posição nova. */
     const trocarOrdem = (a, b, classe) => {
       guardarSelecao();
       ordemAtual = conveniosTodosOrdenados().map((c) => c.id);
@@ -1867,6 +1953,10 @@
       const alvo = p.querySelector(`.cx-conv[data-conv-id="${a}"] .${classe}`);
       if (alvo && !alvo.disabled) alvo.focus();
       else { const outro = p.querySelector(`.cx-conv[data-conv-id="${a}"] .cx-ord button:not([disabled])`); if (outro) outro.focus(); }
+      const nova = conveniosOrdenados().filter((c) => modo === "inclusao" ? true : c.ops.includes("baixa"));
+      const pos = nova.findIndex((c) => c.id === a);
+      const cv = nova[pos];
+      if (cv) anunciar(`${nomeCurto(cv)}, posição ${pos + 1} de ${nova.length}.`);
     };
     p.querySelectorAll(".cx-ord-up").forEach((btn) => {
       btn.onclick = () => {
@@ -2058,7 +2148,8 @@
         <h2 class="cx-h2" id="cx-fila-titulo">${modo === "baixa" ? "Baixando restrições" : "Incluindo restrições"}</h2>
         <button type="button" class="cx-acao cx-sec cx-mini" id="cx-nova-selecao" hidden>Nova seleção</button>
       </div>
-      <div id="cx-progresso" aria-labelledby="cx-fila-titulo"></div>`);
+      <div id="cx-progresso" aria-labelledby="cx-fila-titulo"></div>
+      <div id="cx-vez" hidden></div>`);
     p.querySelector("#cx-nova-selecao").onclick = () => {
       filaNaAba = null;
       filaRodando = false;
@@ -2067,8 +2158,58 @@
       if (b) b.focus();
     };
   }
+  /* ═══ 1.99.2 — A VEZ DA PESSOA (protótipo aprovado em 30/11) ══════════════════
+     A aba do convênio parou e espera o clique da pessoa (INFOJUD: Enviar; SNIPER:
+     Iniciar investigação; SAB, na baixa: Confirmar a interrupção). O sinal vem da
+     página do convênio (comum/faixa.js → CratosVez → fundo → chave `orq_vez`). Aqui, na
+     fila: "Sua vez no X", o que conferir e em que clicar, e o botão que traz a aba do
+     convênio para a frente. Só aparece para o convênio que está rodando agora. */
+  let vezAtual = null;
+  function limparVez() {
+    vezAtual = null;
+    try { Store.set("orq_vez", null).catch(() => {}); } catch (e) { /* nada */ }
+    renderVez();
+  }
+  function renderVez(novo) {
+    const alvo = corpo.querySelector("#cx-vez");
+    if (!alvo) return;
+    const conv = filaRodando ? orquestraFila[orquestraIdx] : null;
+    const v = vezAtual;
+    if (!v || !conv || String(conv.id).toUpperCase() !== v.convenio) {
+      alvo.hidden = true;
+      CratosHTML.definir(alvo, html``);
+      return;
+    }
+    const nome = String(conv.id) === "SERASAJUD" ? "SerasaJUD" : String(conv.id);
+    CratosHTML.definir(alvo, html`<section class="cx-vez" aria-labelledby="cx-vez-t">
+      <h3 class="cx-h3" id="cx-vez-t" tabindex="-1">Sua vez no ${nome}</h3>
+      <p>${v.texto}</p>
+      <button type="button" class="cx-acao" id="cx-vez-ir">Ir para a aba do ${nome}</button>
+    </section>`);
+    alvo.hidden = false;
+    alvo.querySelector("#cx-vez-ir").onclick = async () => {
+      let r = null;
+      try { r = await browser.runtime.sendMessage({ tipo: "orq_vez_ir" }); } catch (e) { r = null; }
+      anunciar(r && r.ok ? `Aba do ${nome} em primeiro plano. A página está liberada.` : `Não consegui trazer a aba do ${nome}. Procure a aba do convênio no Firefox.`);
+    };
+    if (novo) {
+      anunciar(`${nome}: sua vez. ${v.texto}`);
+      const h = alvo.querySelector("#cx-vez-t");
+      if (h && focoNoPainel()) h.focus();
+      if (grudarNoFim) painel.scrollTop = painel.scrollHeight;
+    }
+  }
+  try {
+    Store.onChange("orq_vez", (v) => {
+      const novo = !!(v && (!vezAtual || vezAtual.em !== v.em));
+      vezAtual = v || null;
+      renderVez(novo);
+    });
+  } catch (e) { /* sem storage: a faixa na página do convênio continua avisando */ }
+
   function filaTerminou() {
     filaRodando = false;
+    limparVez();
     const b = corpo.querySelector("#cx-nova-selecao");
     if (b) b.hidden = false;
   }
@@ -2158,6 +2299,7 @@
   }
 
   async function rodarProximoConvenio(ctx) {
+    limparVez();                  // 1.99.2: a vez de um convênio não passa para o próximo
     if (orquestraIdx >= orquestraFila.length) {
       renderRelatorioFinal();
       await colheitaAoFimDaFila();
@@ -3156,16 +3298,17 @@
 
   /* Bloco de escolha da visibilidade, usado no resumo da minuta e na confirmação do
      lote. Sem escolha salva, nada vem marcado e aparece a opção de guardar. */
-  function htmlEscolhaVisibilidade(atual) {
-    return html`<div class="cx-vis" style="margin-top:6px">
-      <div style="color:var(--fg)">Visibilidade às partes:</div>
-      ${VISIBILIDADES.map((o) => html`<label style="display:block;cursor:pointer;color:var(--fg)">
-        <input type="radio" name="cx-vis" value="${o.valor}"${o.valor === atual ? " checked" : ""}> ${o.rotulo}</label>`)}
-      <div style="color:var(--fg2);margin-top:2px">O sigilo protege os anexos de terceiros, não das partes, a quem a lei garante o acesso (LC 105/2001, art. 3º).</div>
-      ${polosDaEscolha(atual) ? "" : html`<label style="display:block;margin-top:4px;cursor:pointer;color:var(--fg2)">
-        <input type="checkbox" id="cx-vis-guardar" checked> guardar esta escolha nas Preferências</label>`}
-    </div>`;
+  function htmlEscolhaVisibilidade(atual, extra) {
+    /* 1.99.2: grupo de opções com legenda (o NVDA lê "Visibilidade às partes, agrupamento"),
+       sem nada marcado quando não há escolha guardada (1.10.0, A2). */
+    return html`<fieldset class="cx-grupo cx-vis${polosDaEscolha(atual) ? "" : " cx-vis-pendente"}">
+      <legend>Visibilidade às partes</legend>
+      ${VISIBILIDADES.map((o) => html`<label class="cx-rot"><input type="radio" name="cx-vis" value="${o.valor}"${o.valor === atual ? " checked" : ""}> <span>${o.rotulo}</span></label>`)}
+      <p class="cx-det">${extra ? extra + " " : ""}O sigilo protege os anexos de terceiros, não das partes, a quem a lei garante o acesso (LC 105/2001, art. 3º).</p>
+      ${polosDaEscolha(atual) ? "" : html`<label class="cx-rot"><input type="checkbox" id="cx-vis-guardar" checked> <span>Guardar esta escolha nas Preferências</span></label>`}
+    </fieldset>`;
   }
+
   function lerEscolhaVisibilidade(raiz) {
     const r = raiz.querySelector('input[name="cx-vis"]:checked');
     return r ? r.value : "";
@@ -3187,32 +3330,71 @@
     try { atual = (((await Store.get(CHAVES.config)) || {}).juntada || {}).visibilidade || ""; } catch (e) { atual = ""; }
     if (!polosDaEscolha(atual)) atual = "";
     const arquivos = certidao.arquivos || [];
+    /* 1.99.2 (protótipo aprovado em 30/11): o resumo OCUPA O PAINEL, no lugar do conteúdo
+       da aba — não fica perdido no fim de uma lista, e o foco e o leitor de tela ficam num
+       lugar só. Ao sair (Criar ou Cancelar), o painel volta como estava. */
+    const ocupa = ocuparPainel("cx-resumo-area", "cx-h-resumo");
     return new Promise((resolve) => {
-      CratosHTML.definir(st, html`<div id="cx-resumo-juntada" style="border:1px solid var(--pdtx);border-radius:6px;padding:8px;color:var(--fg)">
-        <div style="font-weight:600">Confira antes de criar a minuta</div>
-        <div style="margin-top:4px">Documento: ${certidao.tipoDocumento || "Certidão"} — "${certidao.titulo}"</div>
-        <div style="margin-top:4px">Anexos (${String(arquivos.length)}), todos <b>sigilosos</b> no PJe:</div>
-        <div style="color:var(--fg2)">${arquivos.length ? arquivos.map((n, i) => html`${i ? html`<br>` : ""}• ${n}`) : "nenhum"}</div>
+      const sair = (v) => { ocupa.fechar(); resolve(v); };
+      CratosHTML.definir(ocupa.sec, html`<div id="cx-resumo-juntada">
+        <h2 class="cx-h2" id="cx-h-resumo" tabindex="-1">Confira antes de criar a minuta</h2>
+        <p class="cx-det">Nada foi criado no PJe ainda.</p>
+        <dl class="cx-dl">
+          <div><dt>Documento</dt><dd>${certidao.tipoDocumento || "Certidão"}: "${certidao.titulo}"</dd></div>
+          <div><dt>Anexos (${String(arquivos.length)}), todos <b>sigilosos</b> no PJe</dt>
+            <dd>${arquivos.length ? html`<ul>${arquivos.map((n) => html`<li>${n}</li>`)}</ul>` : "nenhum"}</dd></div>
+        </dl>
         ${htmlEscolhaVisibilidade(atual)}
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="cx-acao" id="cx-resumo-criar"${atual ? "" : " disabled"}>Criar minuta</button>
-          <button class="cx-acao cx-sec" id="cx-resumo-cancelar">Cancelar</button>
+        <p class="cx-nota">O CRATOS não assina. Conferir, anexar o que faltar e assinar continua sendo seu.</p>
+        <p class="cx-falta" id="cx-resumo-falta"${atual ? " hidden" : ""}>Escolha a visibilidade para liberar o botão.</p>
+        <div class="cx-botoes">
+          <button type="button" class="cx-acao cx-sec" id="cx-resumo-cancelar">Cancelar</button>
+          <button type="button" class="cx-acao" id="cx-resumo-criar" aria-describedby="cx-resumo-falta"${atual ? "" : " disabled"}>Criar minuta</button>
         </div>
-        <div style="color:var(--fg2);margin-top:6px">A minuta não é assinada pelo CRATOS: conferir e assinar continua sendo seu.</div>
       </div>`);
-      const caixa = st.querySelector("#cx-resumo-juntada");
+      const caixa = ocupa.sec.querySelector("#cx-resumo-juntada");
       const criar = caixa.querySelector("#cx-resumo-criar");
-      caixa.querySelectorAll('input[name="cx-vis"]').forEach((r) => { r.onchange = () => { criar.disabled = !lerEscolhaVisibilidade(caixa); }; });
-      caixa.querySelector("#cx-resumo-cancelar").onclick = () => resolve(null);
+      const falta = caixa.querySelector("#cx-resumo-falta");
+      caixa.querySelectorAll('input[name="cx-vis"]').forEach((r) => {
+        r.onchange = () => { const ok = !!lerEscolhaVisibilidade(caixa); criar.disabled = !ok; falta.hidden = ok; };
+      });
+      caixa.querySelector("#cx-resumo-cancelar").onclick = () => { anunciar("Resumo fechado. Nada foi criado no PJe."); sair(null); };
       criar.onclick = async () => {
         const v = lerEscolhaVisibilidade(caixa);
         const polos = polosDaEscolha(v);
         if (!polos) return;
         await guardarEscolhaVisibilidade(caixa, v);
-        resolve({ polos, visibilidade: v });
+        sair({ polos, visibilidade: v });
       };
+      const h = caixa.querySelector("#cx-h-resumo");
+      if (h) { try { h.focus(); } catch (e) { /* nada */ } }
+      anunciar(`Confira antes de criar a minuta. ${arquivos.length} ${arquivos.length === 1 ? "anexo, sigiloso" : "anexos, sigilosos"}. ${atual ? "Visibilidade já escolhida." : "Escolha a visibilidade às partes."}`);
     });
   }
+
+  /* 1.99.2 — uma tela que OCUPA O PAINEL (resumo da juntada): esconde o que está no
+     corpo (abas e conteúdo), põe a seção no lugar e devolve como estava ao fechar,
+     com o foco de volta onde estava. */
+  function ocuparPainel(id, rotuloId) {
+    const voltarFoco = raiz.activeElement;
+    const ocultos = [];
+    Array.from(corpo.children).forEach((el) => { if (!el.hidden) { ocultos.push(el); el.hidden = true; } });
+    const sec = document.createElement("section");
+    sec.id = id;
+    sec.className = "cx-ocupa";
+    sec.setAttribute("aria-labelledby", rotuloId);
+    corpo.appendChild(sec);
+    if (painel) painel.scrollTop = 0;
+    return {
+      sec,
+      fechar() {
+        sec.remove();
+        ocultos.forEach((el) => { el.hidden = false; });
+        if (voltarFoco && voltarFoco.isConnected) { try { voltarFoco.focus(); } catch (e) { /* nada */ } }
+      },
+    };
+  }
+
 
   /* Dá visibilidade=true às partes dos polos pedidos, para TODOS os documentos
      (minuta + anexos), num POST só — o formato exato do PJe (HAR 03/09):
@@ -3536,6 +3718,29 @@
     if (nx && nx.classList && nx.classList.contains("cx-maispje-inline")) nx.remove();
   }
   function wireAvisoMaisPjeRenajud() {
+    /* 1.99.2: na grade de chaves, o aviso vai abaixo da grade (#cx-maispje), como o do
+       SAB; a linha solta abaixo do convênio ficou para a lista antiga. */
+    const chave = corpo.querySelector('.cx-chaves .cx-conv[data-conv-id="RENAJUD"]');
+    if (chave) {
+      const grade = chave.closest(".cx-chaves");
+      const cbG = chave.querySelector("input.cx-sel-conv");
+      let av = corpo.querySelector("#cx-maispje");
+      if (!av) {
+        av = document.createElement("p");
+        av.id = "cx-maispje";
+        av.className = "cx-aviso cx-maispje-inline";
+        av.hidden = true;
+        grade.parentNode.insertBefore(av, grade.nextSibling);
+      }
+      const syncG = () => {
+        const mostrar = !!(cbG && cbG.checked && maisPjePresente());
+        av.hidden = !mostrar;
+        av.textContent = mostrar ? "RENAJUD: o MaisPJE ativo pode conflitar com o CRATOS no RENAJUD. Desabilite-o antes de rodar." : "";
+      };
+      if (cbG) cbG.addEventListener("change", syncG);
+      syncG();
+      return;
+    }
     const row = corpo.querySelector('.cx-parte[data-conv-id="RENAJUD"]');
     if (!row) return;
     const cb = row.querySelector("input.cx-sel-conv");
@@ -3553,26 +3758,22 @@
      cobre isso de forma explícita: marcado o SAB, a linha abaixo dele diz o que vai
      acontecer. Some ao desmarcar. */
   function wireAvisoMovimentoSab() {
-    if (modoAtual !== "inclusao") return;
-    const row = corpo.querySelector('.cx-parte[data-conv-id="SAB"]');
-    if (!row) return;
-    const cb = row.querySelector("input.cx-sel-conv");
-    if (!cb) return;
+    /* 1.99.2: na grade de chaves, o aviso é um parágrafo fixo logo abaixo dela
+       (#cx-sab-mov), que aparece com o SAB ligado e some ao desligar. Na baixa não há
+       movimento, nem aviso. */
+    const aviso = corpo.querySelector("#cx-sab-mov");
+    const cb = corpo.querySelector('.cx-conv[data-conv-id="SAB"] input.cx-sel-conv');
+    if (!aviso) return;
+    if (modoAtual !== "inclusao" || !cb) { aviso.hidden = true; return; }
     const sync = () => {
-      const nx = row.nextElementSibling;
-      const tem = nx && nx.classList && nx.classList.contains("cx-sab-movimento");
-      if (cb.checked && !tem) {
-        const linha = document.createElement("div");
-        linha.className = "cx-sab-movimento";
-        linha.style.cssText = "font-size:11px;color:var(--fg2);margin:-2px 0 4px 26px;line-height:1.35";
-        linha.textContent = "Ao executar, o CRATOS lança no processo o movimento 11382, que envia o processo ao SAB " +
-          "(o mesmo lançamento que você faria à mão). A minuta da determinação, você confere e autoriza no SAB.";
-        row.parentNode.insertBefore(linha, row.nextSibling);
-      } else if (!cb.checked && tem) nx.remove();
+      aviso.hidden = !cb.checked;
+      aviso.textContent = cb.checked ? "SAB: ao executar, o CRATOS lança no processo o movimento 11382, que envia o processo ao SAB " +
+        "(o mesmo lançamento que você faria à mão). A minuta da determinação, você confere e autoriza no SAB." : "";
     };
     cb.addEventListener("change", sync);
     sync();
   }
+
 
   /* Gancho de teste (mundo isolado: a página não enxerga). Expõe as funções
      REAIS da juntada para o harness — testar uma cópia é testar a cópia. */
@@ -3626,6 +3827,9 @@
     executarLoteSab, assinaturaAssistida, executarSelecionados,
     setPartesSelecionadas(p) { partesSelecionadas = p; },
     convLigado, usoPronto, get ordem() { return ordemAtual.slice(); },
+    // 1.99.2
+    renderForm, renderVez, limparVez, get vezAtual() { return vezAtual; }, get reordenando() { return reordenando; },
+    ocuparPainel,
   };
 
 })();

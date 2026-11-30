@@ -134,6 +134,78 @@ kbd { font: 600 12px/1 system-ui, sans-serif; border: var(--bw) solid var(--bd2)
 .cx-ord { display: flex; gap: 2px; }
 .cx-ord .cx-icone { width: 32px; height: 32px; font-size: 11px; color: var(--fg2); }
 
+/* ── 1.99.2: convênios como chaves (checkbox nativo com role="switch") ─────────
+   Grade de duas colunas na Incluir; uma por linha na Baixar (o mesmo padrão nas duas
+   abas, pedido na consulta a usuários de 30/11). O próprio input é o trilho: sem
+   pseudo-elemento (o Firefox não desenha ::before em input), a bolinha é um gradiente. */
+.cx-h-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 4px 6px; }
+.cx-h-linha .cx-h { margin: 0; }
+.cx-h-linha .cx-mini { min-height: 32px; padding: 0 10px; border-radius: 8px; border: var(--bw) solid transparent; background: transparent; color: var(--fg2); font-size: 12px; cursor: pointer; }
+.cx-h-linha .cx-mini:hover { background: var(--sf); }
+.cx-h-linha .cx-mini-on { background: var(--ac); color: var(--onac); font-weight: 600; }
+.cx-chaves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cx-chaves-baixa { grid-template-columns: minmax(0, 1fr); }
+.cx-chave { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px;
+  border-radius: 10px; border: var(--bw) solid var(--bd); background: var(--sf); color: var(--fg2); font-size: 13px; cursor: pointer; }
+.cx-chave-on { border-color: var(--acbd); background: var(--acsel); color: var(--fg); }
+.cx-chaves-baixa .cx-chave-on { border-color: var(--erbd); background: var(--erbg); }
+.cx-chave-nome { min-width: 0; overflow-wrap: anywhere; }
+.cx-trilho { appearance: none; -moz-appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 999px; cursor: pointer;
+  border: var(--bw) solid var(--bd2); background: radial-gradient(circle at 9px 50%, var(--fg2) 0 6px, transparent 6.5px) var(--bd); }
+.cx-trilho:checked { border-color: transparent; background: radial-gradient(circle at calc(100% - 9px) 50%, var(--onac) 0 6px, transparent 6.5px) var(--ac); }
+.cx-chaves-baixa .cx-trilho:checked { background: radial-gradient(circle at calc(100% - 9px) 50%, var(--eron) 0 6px, transparent 6.5px) var(--erfill); }
+.cx-trilho:disabled { opacity: 0.4; cursor: default; }
+.cx-chave:focus-within { outline: 3px solid var(--foco, var(--ac)); outline-offset: 2px; }
+.cx-trilho:focus-visible { outline: none; }
+@media (forced-colors: active) {
+  .cx-trilho { appearance: auto; -moz-appearance: checkbox; width: 18px; height: 18px; background: none; }
+}
+.cx-ord-lista > li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 2px 6px 2px 10px; }
+.cx-ord-pos { width: 18px; text-align: right; font-size: 12px; color: var(--fg3); }
+.cx-ord-nome { flex: 1; min-width: 0; font-weight: 500; }
+.cx-ord-lista .cx-ord .cx-icone { width: 40px; height: 40px; font-size: 13px; border: var(--bw) solid var(--bd); background: var(--sf2); color: var(--fg); }
+.cx-sab-movimento { margin: 8px 4px 0; }
+
+/* ── 1.99.2: telas da 1.10.0 no padrão novo (resumo da juntada, lote SAB, assinatura) ── */
+.cx-ocupa { padding: 4px 2px 8px; }
+.cx-ocupa .cx-h2 { margin: 4px 4px 2px; font-size: 15px; }
+.cx-ocupa > div > .cx-det, .cx-lote > .cx-det { margin: 0 4px 10px; }
+.cx-dl { margin: 0 0 10px; background: var(--sf); border: var(--bw) solid var(--ln); border-radius: 12px; }
+.cx-dl > div { padding: 10px 14px; }
+.cx-dl > div + div { border-top: var(--bw) solid var(--ln); }
+.cx-dl dt { font-size: 12px; color: var(--fg2); }
+.cx-dl dt b { color: var(--fg); }
+.cx-dl dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.cx-dl ul { margin: 2px 0 0; padding-left: 18px; }
+.cx-grupo { margin: 10px 0 0; padding: 4px 10px 8px; border: var(--bw) solid var(--ln); border-radius: 12px; background: var(--sf); }
+.cx-grupo legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--fg); }
+.cx-grupo .cx-rot { min-height: 40px; }
+.cx-grupo .cx-det { margin: 4px 0; font-size: 12px; }
+.cx-vis-pendente { border-style: dashed; border-color: var(--pdbd); }
+.cx-falta { margin: 8px 4px 0; font-size: 12px; color: var(--pdtx); }
+.cx-cartao-neutro { padding: 4px 12px 8px; border-radius: 12px; background: var(--sf); border: var(--bw) solid var(--ln); }
+.cx-campo-bloco { display: block; margin-top: 8px; }
+.cx-campo-bloco input { display: block; margin-top: 6px; height: 40px; padding: 0 10px; border-radius: 9px; border: var(--bw) solid var(--bd); background: var(--bg); color: var(--fg); }
+.cx-lista-sem { list-style: none; margin: 0; padding: 0; }
+.cx-lote-linha { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.cx-lote-linha + .cx-lote-linha { border-top: var(--bw) solid var(--ln); }
+.cx-lote-linha input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--ac); }
+.cx-lote-txt { display: flex; flex-direction: column; min-width: 0; font-weight: 600; font-size: 13px; }
+.cx-lote-txt .cx-det { font-weight: 400; }
+.cx-ass { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--wtbg); border: var(--bw) solid var(--wtbd); }
+.cx-ass .cx-h3 { color: var(--wttx); }
+.cx-ass p { margin: 4px 0 8px; font-size: 13px; }
+.cx-ass-num { font-weight: 600; }
+.cx-ass-ok { background: var(--sf); border-color: var(--okbd); }
+.cx-ass-pend { background: var(--sf); border-color: var(--pdbd); }
+.cx-ass-ok .cx-h3, .cx-ass-pend .cx-h3 { color: var(--fg); }
+.cx-botoes-quebra { flex-wrap: wrap; }
+.cx-vez { margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--wtbg); border: var(--bw) solid var(--wtbd); }
+.cx-vez .cx-h3 { color: var(--wttx); }
+.cx-vez p { margin: 4px 0 10px; font-size: 13px; color: var(--fg); }
+.cx-vez .cx-acao { margin-top: 0; }
+.cx-botoes-quebra #cx-ass-abrir { flex: 1 1 100%; }
+
 /* ── Botões ────────────────────────────────────────────────────────────────── */
 .cx-acao {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

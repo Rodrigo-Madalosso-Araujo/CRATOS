@@ -611,7 +611,7 @@ function fetchFalso(opc) {
     const andou3 = await espera(() => janelas.length === 3, 3000);
     checar(andou2 && andou3, "⛔ (1.10.0) assinatura: fechar a janela sem assinar segue para a próxima (a fila não trava)");
     const botao = await espera(() => e.r.querySelector("#cx-ass-abrir"), 2000);
-    checar(botao && janelas[2] === null && /a janela não abriu/.test(zona.textContent),
+    checar(botao && janelas[2] === null && /a janela não abriu/i.test(zona.textContent),
       "(1.10.0) assinatura: janela barrada → aviso e botão \"Abrir a minuta\"");
     if (botao) e.r.querySelector("#cx-ass-abrir").click();
     const abriu = await espera(() => janelas.length === 4 && janelas[3], 2000);

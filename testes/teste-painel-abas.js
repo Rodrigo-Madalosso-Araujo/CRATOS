@@ -108,8 +108,10 @@ function abrir(op) {
     checar(msg && msg.getAttribute("role") === "alert" && /Selecione ao menos um convênio/.test(msg.textContent),
       "executar sem convênio: aviso em role=alert");
 
-    /* ordem: o foco acompanha o convênio que andou */
-    const ids = () => Array.from(pInc.querySelectorAll(".cx-sel-conv")).map((c) => c.dataset.id);
+    /* ordem: o foco acompanha o convênio que andou. 1.99.2: as setas ficam no modo
+       "Reordenar" (a grade de chaves vira lista numerada). */
+    pInc.querySelector("#cx-reordenar").click();
+    const ids = () => Array.from(pInc.querySelectorAll(".cx-conv[data-conv-id]")).map((c) => c.dataset.convId);
     const antes = ids();
     const desce = pInc.querySelectorAll(".cx-ord-down")[0];
     checar(/Mover .+ para baixo/.test(desce.getAttribute("aria-label") || ""), "▼ tem nome acessível (Mover … para baixo)");

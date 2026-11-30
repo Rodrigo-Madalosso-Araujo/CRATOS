@@ -118,6 +118,12 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       return ModuloDisponibilidade.certidao(msg, fabricarCertidaoTexto);
     case "orq_fechar_aba":
       return fecharAbaConvenio(msg.convenioId);
+    case "orq_vez":                 // 1.99.2: a "vez da pessoa" (comum/faixa.js → CratosVez)
+      return registrarVez(msg, sender);
+    case "orq_vez_fim":
+      return encerrarVez(msg);
+    case "orq_vez_ir":
+      return irParaAbaDaVez();
     case "orq_refazer":
       return prepararRefazer(msg);
     case "coletar_achar":
@@ -442,6 +448,35 @@ const HOST_CONVENIO = {
   SERASAJUD: "https://serasa-judicial.serasaexperian.com.br/*",
   CCS: "https://www3.bcb.gov.br/ccs/*",
 };
+/* 1.99.2 — A VEZ DA PESSOA. A aba do convênio parou e espera o clique da pessoa; o
+   painel do processo mostra "Sua vez no X" (ouvindo a chave `orq_vez`). Guarda só o
+   convênio, um texto fixo do próprio CRATOS e o id da aba: nenhum dado de parte. */
+const VEZ_CONVENIOS = ["INFOJUD", "SNIPER", "SAB"];
+async function registrarVez(msg, sender) {
+  const convenio = String((msg && msg.convenio) || "").toUpperCase();
+  if (!VEZ_CONVENIOS.includes(convenio)) return { ok: false };
+  const tabId = sender && sender.tab ? sender.tab.id : null;
+  const windowId = sender && sender.tab ? sender.tab.windowId : null;
+  await Store.set("orq_vez", { convenio, texto: String(msg.texto || "").slice(0, 400), tabId, windowId, em: Date.now() });
+  return { ok: true };
+}
+async function encerrarVez(msg) {
+  const atual = await Store.get("orq_vez").catch(() => null);
+  if (atual && (!msg || !msg.convenio || String(msg.convenio).toUpperCase() === atual.convenio)) await Store.set("orq_vez", null);
+  return { ok: true };
+}
+async function irParaAbaDaVez() {
+  const v = await Store.get("orq_vez").catch(() => null);
+  if (!v || v.tabId == null) return { ok: false };
+  try {
+    await browser.tabs.update(v.tabId, { active: true });
+    if (v.windowId != null && browser.windows) await browser.windows.update(v.windowId, { focused: true });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: String(e.message || e) };
+  }
+}
+
 /* REFAZER (1.9.3). O painel devolveu um convênio ao fim da fila. Antes da 2ª tentativa:
    1. os arquivos que a 1ª tentativa deixou no diário são marcados SUBSTITUÍDOS (não
       entram na certidão de juntada nem nos anexos — nada de juntar em duplicidade; o
