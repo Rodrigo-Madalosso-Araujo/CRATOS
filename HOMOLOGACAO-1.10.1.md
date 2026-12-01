@@ -28,7 +28,10 @@ O endereço, a sessão e o `fetch` usados são os mesmos da 1.10.0. Não há per
 - o motivo, antes guardado e nunca mostrado, aparece na linha do lote ("relatório da ordem X não obtido: motivo") e no console da aba;
 - as mensagens não trazem dado de parte.
 
-**Teste ao vivo.** Feito em 01/12, pelo autor, no PJe do TRT18, com o mesmo código em versão de teste: o relatório foi obtido, juntado e assinado. Antes disso, no console da aba do PJe, a mesma requisição devolveu 200, `application/pdf`, 47.438 bytes, conteúdo começando com `%PDF-1`.
+**Teste ao vivo.**
+- **Na 1.10.1** (01/12, pelo autor, extensão temporária, PJe do TRT18): "Coletar respostas SAB" de 30/11 trouxe **5 processos com transferência e 5 minutas criadas**, cada uma com o relatório do SAB, sem nenhum "não obtido". Num primeiro lote, de outra vara, a ordem já estava nos autos e foi corretamente pulada.
+- **Na linha de desenvolvimento, com o mesmo código** (mesmo dia): o relatório foi obtido, juntado e assinado.
+- **No console da aba do PJe**, antes da correção: a mesma requisição devolveu 200, `application/pdf`, 47.438 bytes, conteúdo começando com `%PDF-1`.
 
 ## 2. Aba de anexar em branco depois da assinatura
 
@@ -43,7 +46,12 @@ O endereço, a sessão e o `fetch` usados são os mesmos da 1.10.0. Não há per
 
 Os links "abrir o processo" do relatório do lote continuam com `rel="noopener noreferrer"`. Eles não precisam de vínculo e não mudaram.
 
-**Teste ao vivo.** Pendente na 1.10.1. A mesma correção está na linha de desenvolvimento (1.99.2.3) e será conferida no próximo uso real da assinatura em sequência.
+**Teste ao vivo** (01/12, na 1.10.1, sobre as 5 minutas do teste anterior):
+- a "Assinatura em sequência" abriu a minuta;
+- no console dessa aba, `window.opener` veio preenchido (na 1.10.0 vinha nulo): **o vínculo com a aba do processo está restabelecido**;
+- fechar a aba sem assinar e "Pular" seguiram para a próxima minuta, como na 1.10.0.
+
+O autor não assinou as minutas, porque elas são de outra vara e ficaram para a equipe de lá. Por isso, o efeito depois da assinatura (não sobrar aba em branco e a tela do processo atualizar) não foi observado nesta versão. Ele decorre do vínculo conferido acima: a aba aberta pelo próprio PJe, que sempre teve esse vínculo, nunca apresentou o defeito.
 
 ## Observação
 
