@@ -1271,6 +1271,7 @@
         pdfs.push({ protocolo: l.protocolo, base64 });
       } catch (e) {
         anexos[l.protocolo] = { falhou: true, motivo: String(e.message || e) };
+        console.warn(`CRATOS/SAB: relatório da ordem ${l.protocolo} não obtido — ${String(e.message || e)}`);
       }
     }
     const resumo = {
@@ -1279,6 +1280,7 @@
       ja: Object.keys(anexos).filter((p) => anexos[p].ja),
       conferir: Object.keys(anexos).filter((p) => anexos[p].possivel),
       falharam: Object.keys(anexos).filter((p) => anexos[p].falhou),
+      motivos: Object.fromEntries(Object.keys(anexos).filter((p) => anexos[p].falhou).map((p) => [p, anexos[p].motivo || ""])),
       arquivos: 0,
     };
     const rot = { grupo: op.grupo, rotuloGrupo: op.rotuloGrupo };
@@ -1299,7 +1301,11 @@
         numProcesso: numero, operacao: op.operacao, detalhe: "detalhamento",
       }, rot));
       if (r && r.ok) resumo.arquivos++;
-      else { resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1); resumo.falharam.push(p.protocolo); }
+      else {
+        resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1);
+        resumo.falharam.push(p.protocolo);
+        resumo.motivos[p.protocolo] = `o fundo não registrou o PDF (${(r && r.erro) || "sem resposta"})`;
+      }
     }
     return resumo;
   }
@@ -1323,7 +1329,10 @@
     partes.push(`${r.anexados.length} relatório(s) de transferência novo(s)`);
     if (r.ja.length) partes.push(`${r.ja.length} já nos autos`);
     if (r.conferir.length) partes.push(`${r.conferir.length} a conferir (possível duplicidade)`);
-    if (r.falharam.length) partes.push(`${r.falharam.length} não obtido(s): colete de novo`);
+    if (r.falharam.length) {
+      const m = r.motivos ? Object.values(r.motivos).filter(Boolean)[0] : "";
+      partes.push(`${r.falharam.length} não obtido(s): colete de novo${m ? ` (motivo: ${m})` : ""}`);
+    }
     return partes.join("; ");
   }
 
@@ -1590,7 +1599,7 @@
           linha.obtidos.push(...r.anexados);     // 1.9.6: "juntado" só depois que a minuta existir
           linha.ja.push(...r.ja.filter((p) => protocolos.includes(p)));
           linha.conferir.push(...r.conferir);
-          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido`));
+          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido${r.motivos && r.motivos[p] ? ": " + r.motivos[p] : ""}`));
           if (r.realizada) linha.alertas.push(`determinação nº ${idDet}: obrigação realizada (remanescente R$ 0,00) — verificar garantia do juízo`);
         }
         /* Só a certidão, sem relatório novo, não vale uma minuta no lote. */

@@ -464,9 +464,21 @@
         const r = await f(`${base}${API}/ordens/${encodeURIComponent(idOrdem)}/relatorio-detalhamento-sisbajud`,
           { headers: Object.assign(cabecalhos(), { Accept: "application/pdf" }), credentials: "include" });
         if (!r.ok) throw new Error(`o SAB respondeu ${r.status} ao relatório da ordem`);
-        const u8 = new Uint8Array(await r.arrayBuffer());
-        if (u8.length < 5 || String.fromCharCode(...u8.subarray(0, 5)) !== "%PDF-") throw new Error("o SAB não devolveu um PDF");
-        return bytesParaBase64(u8);
+        /* 1.99.2.1 (diagnóstico, teste ao vivo de 01/12): o SAB respondeu 200 e o
+           relatório saiu "não obtido" sem dizer por quê. Cada passo agora diz o que
+           quebrou — ler os bytes, reconhecer o PDF ou converter — para corrigir com
+           certeza. Nada de dado de parte: só nome e mensagem do erro, tamanho e o
+           começo do conteúdo (letras e números). */
+        const resumoErro = (e) => `${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 160)}`;
+        let u8;
+        try { u8 = new Uint8Array(await r.arrayBuffer()); }
+        catch (e) { throw new Error(`o SAB respondeu 200, mas não consegui ler os bytes do PDF (${resumoErro(e)})`); }
+        if (u8.length < 5 || String.fromCharCode(...u8.subarray(0, 5)) !== "%PDF-") {
+          const ini = String.fromCharCode(...u8.subarray(0, 24)).replace(/[^A-Za-z0-9%<>!\-_. ]/g, "·");
+          throw new Error(`o SAB não devolveu um PDF (${u8.length} bytes; começa com "${ini}")`);
+        }
+        try { return bytesParaBase64(u8); }
+        catch (e) { throw new Error(`não consegui converter o PDF (${u8.length} bytes) para juntar (${resumoErro(e)})`); }
       },
     };
   }

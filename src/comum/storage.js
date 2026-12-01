@@ -293,7 +293,15 @@ if (!globalThis.CratosPje) {
       statusText: String(r.statusText || ""),
       text: async () => String(await r.text()),
       json: async () => JSON.parse(String(await r.text())),
-      arrayBuffer: async () => new Uint8Array(await r.arrayBuffer()).slice().buffer,
+      arrayBuffer: async () => {
+        /* 1.99.2.1 (diagnóstico): a leitura binária pela página é a suspeita do
+           relatório do SAB "não obtido". O erro diz o caminho usado. */
+        let ab;
+        try { ab = await r.arrayBuffer(); }
+        catch (e) { throw new Error(`[${via}] arrayBuffer() da página falhou — ${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`); }
+        try { return new Uint8Array(ab).slice().buffer; }
+        catch (e) { throw new Error(`[${via}] cópia dos bytes da página falhou — ${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`); }
+      },
     };
   };
   globalThis.CratosPje = Object.freeze({ xsrfDaPagina, cabecalhosLeitura, fetchPagina });

@@ -281,6 +281,36 @@ async function axe(a, rotulo) {
       "⛔ a cortina cobre a fase automática da baixa do SAB e sai antes da vez da pessoa");
   }
 
+  /* ── 8. 1.99.2.1 — diagnóstico do relatório do SAB "não obtido" (teste ao vivo, 01/12) ── */
+  {
+    const fonte = ler("comum", "sab-leitura.js");
+    const ctx = { console: { log() {}, warn() {}, info() {} }, btoa: (s) => Buffer.from(s, "binary").toString("base64"), location: { origin: "https://x" } };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    let L = null;
+    try { vm.runInContext(fonte, ctx); L = ctx.CratosSabLeitura; } catch (e) { L = null; }
+    const resp = (corpo) => ({ ok: true, status: 200, arrayBuffer: corpo });
+    const erroDe = async (corpo) => {
+      if (!L) return "";
+      const cli = L.cliente({ base: "https://x", fetch: async () => resp(corpo), xsrf: "" });
+      try { await cli.pdfOrdem(1); return "(sem erro)"; } catch (e) { return String(e.message || e); }
+    };
+    const e1 = await erroDe(async () => { throw new TypeError("Permission denied to access object"); });
+    checar(/200/.test(e1) && /não consegui ler os bytes do PDF/.test(e1) && /TypeError: Permission denied/.test(e1),
+      "⛔ diagnóstico: falha ao LER os bytes diz o passo e o erro (o SAB respondeu 200)");
+    const e2 = await erroDe(async () => new TextEncoder().encode("<!DOCTYPE html><html>").buffer);
+    checar(/não devolveu um PDF/.test(e2) && /\d+ bytes/.test(e2) && /começa com "<!DOCTYPE html>/.test(e2),
+      "⛔ diagnóstico: conteúdo que não é PDF diz o tamanho e como começa");
+    const e3 = await erroDe(async () => new TextEncoder().encode("%PDF-1.4 x").buffer);
+    checar(e3 === "(sem erro)", "um PDF de verdade segue sem erro");
+    const pn = ler("conteudo", "painel.js");
+    checar(/relatório da ordem \$\{p\} não obtido\$\{r\.motivos/.test(pn) && /console\.warn\(`CRATOS\/SAB: relatório da ordem/.test(pn),
+      "⛔ o motivo aparece na linha do lote e vai ao console da aba");
+    const st = ler("comum", "storage.js");
+    checar(/arrayBuffer\(\) da página falhou/.test(st) && /cópia dos bytes da página falhou/.test(st),
+      "a leitura binária pela página diz qual dos dois passos falhou e por qual caminho");
+  }
+
   console.log(`\n=== ${NOME} ===`);
   oks.forEach((d) => console.log("  ok   " + d));
   falhas.forEach((d) => console.log("  FALHA " + d));
