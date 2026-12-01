@@ -440,19 +440,22 @@ async function incluirPedido(ni, tipo, opcoes) {
   await Store.marco("INFOJUD", "", "o pedido já foi incluído no e-CAC");
   btns[btns.length - 1].click();
 
+  /* 1.99.2.3 (teste ao vivo, 01/12 — e-CAC lento): até a 1.99.2.2 a espera era de
+     7,5 s e, sem a tabela crescer, o CRATOS SEGUIA na página velha enquanto o POST
+     ainda não tinha voltado — e chegava ao Enviar com pedido faltando (a Receita
+     registrou a solicitação incompleta). Agora: espera até 30 s; "Pedido já
+     existente." conta como incluído; sem confirmação, PARA (nada é enviado). */
   let incluido = false;
-  for (let t = 0; t < 15; t++) {
+  for (let t = 0; t < 60; t++) {
     await sleep(500);
     if (contarPedidosNaTabela() > linhasAntes) { incluido = true; break; }
+    if (/Pedido j[áa] existente/i.test((document.body && document.body.textContent) || "")) return { ok: true, jaExistia: true };
   }
   if (!incluido) {
-    /* Não é parada dura: o pedido pode ter entrado sem a tabela crescer (o eCAC
-       responde "Pedido já existente." nesse caso). Mas fica anotado — e anomalia
-       anotada é aba que não fecha. */
     await anotarAnomalia(
       `o pedido ${tipo} ${opcoes.ano || opcoes.dataIni || ""} não apareceu na ` +
-      `tabela depois do clique em "Incluir Pedido".`);
-    return { ok: true, naoConfirmado: true, tipo };
+      `tabela em 30 segundos depois do clique em "Incluir Pedido".`);
+    return { ok: false, naoConfirmado: true, tipo, ano: opcoes.ano || opcoes.dataIni || "" };
   }
   return { ok: true };
 }
@@ -661,9 +664,18 @@ async function gerarListaPedidos(pedidoParte, cfgCompleto) {
  * de nada disso. Quem sabe é a TELA. Desde a 1.0.7 quem decide é o próprio
  * `incluirPedido`, lendo a tabela e o `<select>`; esta função só percorre a
  * lista e para no primeiro pedido que não deu certo. */
+/* 1.99.2.3 (teste ao vivo, 01/12): a cortina cobre a MONTAGEM dos pedidos (só o
+   Recuperar NI tinha cortina; ao terminar, a montagem seguia com a página descoberta).
+   Texto sem nome de parte. Cada mostrar() renova o prazo de segurança de 3 minutos. */
+function cortinaInfojud(texto) {
+  try { if (typeof CratosOverlay !== "undefined") CratosOverlay.mostrar("INFOJUD: " + texto); } catch (e) { /* nada */ }
+}
+
 async function incluirPedidosDaFila(lista) {
   const feitos = [];
+  let n = 0;
   for (const pedido of lista) {
+    cortinaInfojud(`montando os pedidos no e-CAC (${++n} de ${lista.length})`);
     const r = await incluirPedido(pedido.ni, pedido.tipo, pedido.opcoes);
     /* Um pedido que não deu certo INTERROMPE a fila. Seguir em frente
        significaria enviar uma solicitação incompleta sem ninguém saber — e o
@@ -1041,6 +1053,7 @@ async function iniciarRegistroEcac() {
     let lista = fila.lotePedidos || null;
     let offset = fila.loteOffset || 0;
 
+    cortinaInfojud("preenchendo a solicitação no e-CAC");
     await preencherCabecalho(parte, fila.config);
     if (!lista) {
       lista = await gerarListaPedidos(parte, fila.config);
@@ -1085,7 +1098,9 @@ async function iniciarRegistroEcac() {
       const f = resultado.falhou || {};
       CratosFaixa.parar("infojud",
         `parei antes de enviar a solicitação de ${parte.nomeAbrev || parte.ni}: ` +
-        (f.ano
+        (f.naoConfirmado
+          ? `o pedido ${f.tipo || ""} ${f.ano || ""} não apareceu na tabela do e-CAC em 30 segundos (o e-CAC está lento?).`
+          : f.ano
           ? `o eCAC não ofereceu o ano ${f.ano} para ${f.tipo}.`
           : `não consegui incluir o pedido de ${f.tipo || "um dos tipos"}.`) +
         ` ${resultado.feitos} pedido(s) já estão na tela e NADA foi enviado. ` +
@@ -1104,6 +1119,18 @@ async function iniciarRegistroEcac() {
         "o e-CAC recusou a quantidade de pedidos desta solicitação, mesmo eu " +
         "enviando de " + LOTE_MAX + " em " + LOTE_MAX + ". O limite deve ter " +
         "mudado. NADA foi enviado: confira a tela e me avise, que eu ajusto.",
+        { cauda: "Nada foi enviado à Receita." });
+      return;
+    }
+
+    /* 1.99.2.3 — ⛔ CONFERÊNCIA ANTES DO ENVIAR (nos dois modos). Cada pedido deste
+       lote tem de estar na tabela. Faltando um, nada é enviado e a mensagem diz qual. */
+    const faltam = loteAtual.filter((p) => !pedidoJaIncluso(p.tipo, p.opcoes && p.opcoes.ano, p.opcoes && p.opcoes.dataIni));
+    if (faltam.length) {
+      CratosFaixa.parar("infojud",
+        `parei antes de enviar: ${faltam.length === 1 ? "este pedido não está" : "estes pedidos não estão"} na tabela do e-CAC — ` +
+        faltam.map((p) => `${p.tipo} ${(p.opcoes && (p.opcoes.ano || p.opcoes.dataIni)) || ""}`.trim()).join(", ") +
+        `. NADA foi enviado. Complete à mão e clique em Enviar, ou execute o INFOJUD outra vez.`,
         { cauda: "Nada foi enviado à Receita." });
       return;
     }

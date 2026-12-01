@@ -18,7 +18,18 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje no `dev-2.0` (30/11/2026 — 1.99.2: a 1.10.0 trazida para a 2.0 e desenhada no painel novo): 74 suítes, 2110 asserções
+### As que RODAM hoje no `dev-2.0` (01/12/2026 — 1.99.2.3: as sete correções da validação ao vivo): 75 suítes, 2151 asserções
+
+>>> 1.99.2.3 (01/12): correções da validação ao vivo da 1.99.2.
+    · nova `teste-1-99-2-3.js` (34) — reprova a 1.99.2.2: cortina na montagem do INFOJUD ("n de m"); a faixa sobe
+      quando cobre botão da página; INFOJUD espera até 30 s pela tabela, para sem confirmação e confere o lote antes
+      do Enviar (o meio envio de 01/12); sistema fora do ar (502/503/504, "service unavailable", "serviço
+      indisponível") reconhecido na entrada da CNIB, RENAJUD, SerasaJud e CENSEC, sem confundir página longa que só
+      cita o erro; RENAJUD fora do ar avisa o painel com ok:false, nunca certidão; lote SAB no singular e no plural;
+      "Assinar em sequência" some ao começar e dá lugar a "Nova coleta"; a aba de anexar abre pelo window.open da
+      página (com vínculo), sem `noopener`.
+    · ajustada: `teste-sab-respostas.js` (textos no singular/plural em vez de "(s)"; o que trava é o mesmo).
+
 
 >>> 1.99.2 (30/11): merge da `release-1.10.0` no `dev-2.0` (a 1.9.7 → 1.10.0 inteira) e o que ela trouxe no
     painel novo, pelo protótipo aprovado em 30/11 (consulta a usuários: Danilo Diniz, VT de Goiatuba).

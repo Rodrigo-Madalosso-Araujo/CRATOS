@@ -1643,14 +1643,14 @@
     return new Promise((resolve) => {
       CratosHTML.definir(area, html`<section id="cx-lote-confirmar" class="cx-lote" aria-labelledby="cx-h-lote-conf">
         <h2 class="cx-h2" id="cx-h-lote-conf" tabindex="-1">Confira antes de juntar</h2>
-        <p class="cx-det">Transferências de ${diaBr}: ${String(grupos.length)} processo(s). Nada foi criado no PJe ainda.</p>
+        <p class="cx-det">Transferências de ${diaBr}: ${pl(grupos.length, "processo", "processos")}. Nada foi criado no PJe ainda.</p>
         <p>Nos processos com resposta nova, o CRATOS cria uma minuta "${tipo}" com os relatórios do SAB, com anexos <b>sigilosos</b>. Nenhuma é assinada.</p>
         <fieldset class="cx-grupo cx-cartao-neutro">
           <legend id="cx-lote-procs-leg">Processos (<span id="cx-lote-nmarc">${String(grupos.length)}</span> de ${String(grupos.length)} marcados)</legend>
           <ul class="cx-lista-sem">${grupos.map((g, i) => html`<li class="cx-lote-linha">
             <input type="checkbox" class="cx-lote-proc" id="cx-lp-${String(i)}" data-num="${String(g.numero)}" aria-describedby="cx-lpd-${String(i)}" checked>
             <span class="cx-lote-txt"><label class="cx-sr" for="cx-lp-${String(i)}">Juntar no processo ${SAB.numeroCnj(g.numero)}</label>${linkProcessoLote(g)}
-              <span class="cx-det" id="cx-lpd-${String(i)}">${String(g.itens.length)} ordem(ns) com transferência</span></span>
+              <span class="cx-det" id="cx-lpd-${String(i)}">${pl(g.itens.length, "ordem", "ordens")} com transferência</span></span>
           </li>`)}</ul>
         </fieldset>
         <p class="cx-det">Desmarque o processo que não deve receber juntada agora: ele fica de fora e volta na próxima coleta deste dia.</p>
@@ -1658,7 +1658,7 @@
         <p class="cx-falta" id="cx-lote-falta"${atual ? " hidden" : ""}>${atual ? "" : "Escolha a visibilidade para liberar o botão."}</p>
         <div class="cx-botoes">
           <button type="button" class="cx-acao cx-sec" id="cx-lote-confirmar-cancelar">Cancelar</button>
-          <button type="button" class="cx-acao" id="cx-lote-confirmar-ir" aria-describedby="cx-lote-falta"${atual ? "" : " disabled"}>Juntar nos ${String(grupos.length)} processo(s)</button>
+          <button type="button" class="cx-acao" id="cx-lote-confirmar-ir" aria-describedby="cx-lote-falta"${atual ? "" : " disabled"}>${rotuloJuntarLote(grupos.length)}</button>
         </div>
       </section>`);
       const caixa = area.querySelector("#cx-lote-confirmar");
@@ -1669,7 +1669,7 @@
       const sincronizar = () => {
         const n = marcados().length;
         const temVis = !!lerEscolhaVisibilidade(caixa);
-        ir.textContent = `Juntar nos ${n} processo(s)`;
+        ir.textContent = n ? rotuloJuntarLote(n) : "Juntar";
         ir.disabled = !n || !temVis;
         if (nMarc) nMarc.textContent = String(n);
         const motivo = !n ? "Marque pelo menos um processo." : !temVis ? "Escolha a visibilidade para liberar o botão." : "";
@@ -1694,10 +1694,32 @@
       };
       const h = caixa.querySelector("#cx-h-lote-conf");
       if (h && focoNoPainel()) h.focus();
-      anunciar(`Confira antes de juntar. ${grupos.length} processo(s), todos marcados. ${atual ? "Visibilidade já escolhida." : "Escolha a visibilidade às partes."}`);
+      anunciar(`Confira antes de juntar. ${grupos.length === 1 ? "1 processo, marcado" : grupos.length + " processos, todos marcados"}. ${atual ? "Visibilidade já escolhida." : "Escolha a visibilidade às partes."}`);
     });
   }
 
+
+  /* 1.99.2.3 — singular e plural de verdade no lote ("1 processo", "2 processos"),
+     no lugar do "processo(s)". */
+  function pl(n, sing, plur) { return `${n} ${Number(n) === 1 ? sing : plur}`; }
+  function rotuloJuntarLote(n) { return Number(n) === 1 ? "Juntar no processo" : `Juntar nos ${n} processos`; }
+
+  /* 1.99.2.3 — a aba de anexar abre pelo window.open DA PÁGINA do PJe, como o próprio
+     PJe faz. Aberta pela extensão com `noopener`, a aba nascia sem vínculo
+     (window.opener nulo): depois da assinatura o PJe não conseguia avisar a aba do
+     processo nem se fechar, e sobrava uma aba de anexar em branco com a tela do
+     processo desatualizada. Sem a página (teste, contexto sem Xray), cai no
+     window.open comum — sem `noopener`. */
+  function abrirNaPagina(url, alvo) {
+    try {
+      const pg = window.wrappedJSObject;
+      if (pg && typeof pg.open === "function") {
+        const w = pg.open(String(url), String(alvo || "_blank"));
+        if (w) return w;
+      }
+    } catch (e) { /* segue para o window.open comum */ }
+    try { return window.open(url, alvo || "_blank") || null; } catch (e) { return null; }
+  }
 
   /* 1.9.8 (Rodrigo, 23/11): no relatório do lote, o número do processo é LINK para o
      processo no PJe deste tribunal (detalhe), aberto em outra aba. Sem o id do PJe, fica
@@ -1726,15 +1748,21 @@
       ${l.falhas.length ? html`<div class="cx-erro">${listaBrSab(l.falhas)}</div>` : ""}
     </div>`;
     CratosHTML.definir(area, html`
-      <div style="color:var(--fg);font-weight:600">Respostas SAB de ${diaBr}: ${String(total)} processo(s) com transferência; ${String(juntou.length)} com juntada${rel.some((l) => l.deixado) ? `; ${rel.filter((l) => l.deixado).length} deixado(s) de fora por escolha do servidor` : ""}.</div>
-      ${falhasLeitura.length ? html`<div class="cx-erro">Não consegui ler as ordens de ${String(falhasLeitura.length)} determinação(ões) (nº ${falhasLeitura.join(", ")}). Elas NÃO foram verificadas: rode de novo.</div>` : ""}
+      <div style="color:var(--fg);font-weight:600">Respostas SAB de ${diaBr}: ${pl(total, "processo", "processos")} com transferência; ${String(juntou.length)} com juntada${rel.some((l) => l.deixado) ? `; ${(() => { const d = rel.filter((l) => l.deixado).length; return d === 1 ? "1 deixado" : d + " deixados"; })()} de fora por escolha do servidor` : ""}.</div>
+      ${falhasLeitura.length ? html`<div class="cx-erro">Não consegui ler as ordens de ${pl(falhasLeitura.length, "determinação", "determinações")} (nº ${falhasLeitura.join(", ")}). Elas NÃO foram verificadas: rode de novo.</div>` : ""}
       ${!total ? html`<div style="color:var(--fg2)">Nenhuma ordem com transferência nesse dia.</div>` : ""}
       ${rel.map(cartao)}
       ${assinar.length ? html`<button class="cx-acao" id="cx-lote-assinar" style="margin-top:8px">Assinar em sequência (${String(assinar.length)})</button>
-        <div style="color:var(--fg2);margin-top:4px">Abre cada minuta numa janela do CRATOS; quando você assinar, segue para a próxima. O CRATOS não assina.</div>` : ""}
+        <div id="cx-lote-assinar-dica" style="color:var(--fg2);margin-top:4px">Abre cada minuta numa janela do CRATOS; quando você assinar, segue para a próxima. O CRATOS não assina.</div>` : ""}
       <div id="cx-lote-assinatura" style="margin-top:8px"></div>`);
     const b = area.querySelector("#cx-lote-assinar");
-    if (b) b.onclick = () => assinaturaAssistida(assinar);
+    /* 1.99.2.3 — durante a assinatura o botão some (um segundo clique abria outra
+       fila em paralelo); no fim, em vez dele, "Nova coleta". */
+    if (b) b.onclick = () => {
+      b.hidden = true;
+      const d = area.querySelector("#cx-lote-assinar-dica"); if (d) d.hidden = true;
+      assinaturaAssistida(assinar);
+    };
   }
 
   /* ASSINATURA ASSISTIDA: abre a minuta de cada processo numa janela nomeada e espera
@@ -1756,7 +1784,7 @@
       const f = fila[i];
       pular = false;
       const url = `${location.origin}/pjekz/processo/${f.idPJe}/documento/anexar`;
-      const abrir = () => { try { return window.open(url, "cratos-assinatura") || null; } catch (e) { return null; } };
+      const abrir = () => abrirNaPagina(url, "cratos-assinatura");
       const jaAssinou = async () => {
         try {
           const t = await cli.timeline(f.idPJe);
@@ -1806,11 +1834,13 @@
     }
     CratosHTML.definir(caixa, html`<section class="cx-ass${semAssinatura ? " cx-ass-pend" : " cx-ass-ok"}" aria-labelledby="cx-h-ass-fim">
       <h3 class="cx-h3" id="cx-h-ass-fim" tabindex="-1">Assinatura assistida encerrada.</h3>
-      ${semAssinatura ? html`<p class="cx-falta">${String(semAssinatura)} minuta(s) continuam no processo sem assinatura.</p>` : ""}
+      ${semAssinatura ? html`<p class="cx-falta">${semAssinatura === 1 ? "1 minuta continua" : semAssinatura + " minutas continuam"} no processo sem assinatura.</p>` : ""}
       <p class="cx-det">${listaBrSab(feitos)}</p>
+      <div class="cx-botoes"><button type="button" class="cx-acao" id="cx-lote-nova">Nova coleta</button></div>
     </section>`);
+    { const nv = caixa.querySelector("#cx-lote-nova"); if (nv) nv.onclick = () => abrirLoteSab(); }
     { const h = caixa.querySelector("#cx-h-ass-fim"); if (h && focoNoPainel()) h.focus(); }
-    anunciar("Assinatura assistida encerrada." + (semAssinatura ? ` ${semAssinatura} minuta(s) continuam no processo sem assinatura.` : ""));
+    anunciar("Assinatura assistida encerrada." + (semAssinatura ? ` ${semAssinatura === 1 ? "1 minuta continua" : semAssinatura + " minutas continuam"} no processo sem assinatura.` : "") + " Botão Nova coleta.");
   }
 
   function lerPartesMarcadas(raizForm) {
@@ -3585,9 +3615,9 @@
       const b = corpo.querySelector("#cx-abrir-anexar");
       if (b) b.onclick = () => {
         /* Nova aba: assim o processo em que você está (a fila, o painel) NÃO se
-           perde ao ir conferir/assinar a certidão. `noopener` por higiene. */
-        window.open(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`,
-          "_blank", "noopener");
+           perde ao ir conferir/assinar a certidão. 1.99.2.3: aberta pela página,
+           com vínculo — sem `noopener` (ver abrirNaPagina). */
+        abrirNaPagina(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`, "_blank");
       };
     } catch (e) {
       dizer(html`<span class="cx-erro">${String(e.message || e)}</span>`);
@@ -3788,7 +3818,8 @@
      REAIS da juntada para o harness — testar uma cópia é testar a cópia. */
   window.__cratosJuntada = { juntarCertidao, anexarPdfs, filaTemInfojud, ID_INFOJUD,
     definirVisibilidadePartes, polosDaConfig, polosDaEscolha, escolherEstrutura, linkProcessoLote,
-    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida };
+    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida,
+    renderRelatorioLoteSab, abrirNaPagina };
 
   /* Gancho do ENCADEAMENTO: o harness monta uma fila, roda, e dispara os pulsos
      de conclusão via Store.set — exercitando o orquestrador REAL, não uma cópia. */

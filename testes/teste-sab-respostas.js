@@ -477,7 +477,7 @@ function fetchFalso(opc) {
     const conf = e.r.querySelector("#cx-lote-confirmar");
     const irConf = conf && conf.querySelector("#cx-lote-confirmar-ir");
     checar(conf && /Confira antes de juntar/.test(conf.textContent) && /Sisbajud \(transferência\)/.test(conf.textContent) &&
-      /processo\(s\)/.test(conf.textContent) && irConf && irConf.disabled &&
+      /\d+ processos?\b/.test(conf.textContent) && !/\(s\)/.test(conf.textContent) && irConf && irConf.disabled &&
       !f.chamadas.some((c) => c.metodo === "POST" && /minuta\/A\/metadados$/.test(c.caminho)),
       "⛔ (1.10.0) lote: antes de juntar, confirmação com os processos, o tipo e a visibilidade — sem escolha, não segue; nada criado ainda");
     const rAmb = conf.querySelector('input[name="cx-vis"][value="ambos"]');
@@ -485,7 +485,7 @@ function fetchFalso(opc) {
     irConf.click();
     await espera(() => /Respostas SAB de 12\/11\/2026/.test(e.r.querySelector("#cx-lote-sab-area").textContent), 8000);
     const txt = e.r.querySelector("#cx-lote-sab-area").textContent;
-    checar(/3 processo\(s\) com transferência; 1 com juntada/.test(txt) || /2 processo\(s\) com transferência; 1 com juntada/.test(txt),
+    checar(/3 processos com transferência; 1 com juntada/.test(txt) || /2 processos com transferência; 1 com juntada/.test(txt),
       "lote: relatório final com os processos e as juntadas");
     checar(!f.chamadas.some((c) => /determinacoes\/46000\/ordens/.test(c.caminho)), "lote: determinação encerrada antes do dia nem é lida");
     checar(/sem resposta \(não juntado\): 20260088111111/.test(txt) && !/não juntado\): [^\n]*20260088072394/.test(txt), "⛔ lote: transferência ainda NÃO ENVIADA fica fora e aparece no relatório; a ENVIADA é juntada");
@@ -564,7 +564,7 @@ function fetchFalso(opc) {
     } else {
     const cxP1 = caixas.find((x) => x.dataset.num === P1.numero);
     cxP1.checked = false; cxP1.onchange();
-    checar(/Juntar nos 1 processo\(s\)/.test(ir.textContent) && !ir.disabled, "(1.10.0) lote: desmarcar atualiza o botão (conta só os marcados)");
+    checar(ir.textContent.trim() === "Juntar no processo" && !ir.disabled, "(1.10.0) lote: desmarcar atualiza o botão (conta só os marcados)");
     caixas.forEach((x) => { x.checked = false; x.onchange(); });
     checar(ir.disabled, "(1.10.0) lote: com nenhum processo marcado, o botão trava");
     const cxP2 = caixas.find((x) => x.dataset.num === P2.numero);
@@ -576,7 +576,7 @@ function fetchFalso(opc) {
       !f.chamadas.some((x) => /pje-gigs-api\/api\/atividade$/.test(x.caminho)) &&
       !e.msgs.some((m) => (m.tipo === "diario_marcar_juntado" || m.tipo === "processo_aba") && m.numProcesso === P1.numero),
       "⛔ (1.10.0) lote: o processo desmarcado fica de fora por inteiro (sem minuta, sem GIGS, sem marca de juntado)");
-    checar(/deixado de fora por escolha do servidor/.test(txt) && /1 deixado\(s\) de fora/.test(txt) && /rascunho/.test(txt),
+    checar(/deixado de fora por escolha do servidor/.test(txt) && /1 deixado de fora/.test(txt) && /rascunho/.test(txt),
       "(1.10.0) lote: o relatório diz quem ficou de fora por escolha; o marcado segue o fluxo normal");
     }
   }
@@ -621,7 +621,7 @@ function fetchFalso(opc) {
     const fimTxt = zona.textContent;
     checar(/Assinatura assistida encerrada/.test(fimTxt) && /0000999-99\.2026\.5\.18\.0008: assinado/.test(fimTxt) && /0000777-77\.2026\.5\.18\.0008: assinado/.test(fimTxt),
       "(1.10.0) assinatura: assinou e fechou a janela → conta como assinada (e a aberta pelo botão também)");
-    checar(/janela fechada sem assinar — a minuta continua no processo/.test(fimTxt) && /1 minuta\(s\) continuam no processo sem assinatura/.test(fimTxt),
+    checar(/janela fechada sem assinar — a minuta continua no processo/.test(fimTxt) && /1 minuta continua no processo sem assinatura/.test(fimTxt),
       "(1.10.0) assinatura: o resumo separa a minuta que ficou sem assinatura");
     Object.keys(TIMELINE).forEach((k) => delete TIMELINE[k]); Object.assign(TIMELINE, salvoTL);
   }

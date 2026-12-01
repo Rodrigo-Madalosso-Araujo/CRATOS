@@ -188,6 +188,7 @@
       console.log("CRATOS/CENSEC: estado antigo — ignorando.");
       return;
     }
+    if (CratosFaixa.foraDoAr()) return falhar(new Error(CratosFaixa.fraseForaDoAr("CENSEC")));
     vigiar(est).catch((e) => falhar(e));
   }).catch((e) => console.warn("CRATOS/CENSEC: erro ao ler estado:", e.message));
 
@@ -241,6 +242,7 @@
     };
 
     while (Date.now() - t0 < LIMITE_VIGIA_MS) {
+      if (CratosFaixa.foraDoAr()) throw new Error(CratosFaixa.fraseForaDoAr("CENSEC"));
       // 1. O gatilho: a tela do CEP está montada? Então trabalha, onde quer que seja.
       if (campoDocumento()) return fluxoConsulta(est);
 

@@ -43,6 +43,12 @@ const CratosFaixa = {
       }
       faixa.style.borderLeftColor = cor || "#e11d1d";
       faixa.textContent = "CRATOS — " + texto;
+      /* 1.99.2.3 (teste ao vivo, 01/12): no e-CAC, a faixa cobria metade do botão
+         Enviar — justo o que ela pede para clicar. Se ela cobrir um botão da página,
+         sobe para o topo. Confere agora e de novo logo depois (a página ainda pode
+         estar se arrumando). */
+      this._afastar(faixa);
+      setTimeout(() => this._afastar(faixa), 400);
       /* A faixa é o funil por onde passa TUDO que o usuário vê. Registrar aqui
          dá o rastro de graça, sem instrumentar fluxo nenhum. */
       try { CratosRelatorio.registrar(modulo, texto, cor === "#ff6b6b" ? "parou"
@@ -52,6 +58,46 @@ const CratosFaixa = {
       /* página ainda sem body: o console já registrou */
       return null;
     }
+  },
+
+  /* 1.99.2.3 — o sistema conveniado está fora do ar? Reconhece a página de erro
+     do servidor (502/503/504, "service unavailable", "serviço indisponível") pelo
+     título ou pelo corpo CURTO — página real do convênio pode citar "503" num
+     texto qualquer, mas não cabe em 1.500 caracteres com cara de erro. Sem isto
+     a automação esperava 40 s por um campo que nunca viria. */
+  foraDoAr(doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    if (!d || !d.body) return false;
+    const re = /service\s+(is\s+)?(temporarily\s+)?unavailable|\b50[234]\s+(bad gateway|service|gateway)|bad gateway|gateway\s+time-?out|servi[çc]o\s+(temporariamente\s+)?indispon[ií]vel/i;
+    const titulo = String(d.title || "");
+    const corpo = String(d.body.innerText || d.body.textContent || "").trim();
+    if (re.test(titulo)) return true;
+    return corpo.length > 0 && corpo.length < 1500 && re.test(corpo);
+  },
+
+  /* Frase única para a parada por sistema fora do ar. */
+  fraseForaDoAr(nome) {
+    return "o " + nome + " está fora do ar (o servidor respondeu com página de erro). " +
+      "Tente mais tarde.";
+  },
+
+  _afastar(faixa) {
+    try {
+      if (!faixa || !faixa.isConnected || faixa.dataset.posicao === "topo") return;
+      const r = faixa.getBoundingClientRect();
+      if (!r || !r.width || !r.height) return;
+      const botoes = document.querySelectorAll('button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]');
+      const cobre = Array.from(botoes).some((b) => {
+        if (faixa.contains(b) || (b.closest && b.closest('[id^="cratos-"], cratos-raiz'))) return false;
+        const q = b.getBoundingClientRect();
+        return q && q.width > 0 && q.height > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top;
+      });
+      if (cobre) {
+        faixa.style.bottom = "auto";
+        faixa.style.top = "12px";
+        faixa.dataset.posicao = "topo";
+      }
+    } catch (e) { /* posição é cortesia: nunca atrapalha */ }
   },
 
   /* Desistiu. `opts.enviado` muda a orientação, e essa distinção é a parte

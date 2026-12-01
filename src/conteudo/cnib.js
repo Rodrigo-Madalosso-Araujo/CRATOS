@@ -142,6 +142,7 @@
       return;
     }
     if (est.operacao !== "inclusao" && est.operacao !== "baixa") return;
+    if (CratosFaixa.foraDoAr()) return falhar(new Error(CratosFaixa.fraseForaDoAr("CNIB")));
     rotear(est).catch((e) => falhar(e));
   }).catch((e) => console.warn("CRATOS/CNIB: erro ao ler estado:", e.message));
 

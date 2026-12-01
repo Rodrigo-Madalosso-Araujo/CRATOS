@@ -93,6 +93,7 @@
       console.log("CRATOS/SERASAJUD: estado antigo — ignorando.");
       return;
     }
+    if (CratosFaixa.foraDoAr()) return falhar(new Error(CratosFaixa.fraseForaDoAr("SerasaJud")));
     vigiar(est).catch((e) => falhar(e));
   }).catch((e) => console.warn("CRATOS/SERASAJUD: erro ao ler estado:", e.message));
 
@@ -105,6 +106,7 @@
     const dizer = (t, c) => { if (t !== ultimo) { ultimo = t; avisar(t, c || "#facc15"); } };
 
     while (Date.now() - t0 < LIMITE_VIGIA_MS) {
+      if (CratosFaixa.foraDoAr()) throw new Error(CratosFaixa.fraseForaDoAr("SerasaJud"));
       if (location.pathname.includes(ROTA_CADASTRO) && document.querySelector(SEL.processo)) {
         return fluxo(est);
       }

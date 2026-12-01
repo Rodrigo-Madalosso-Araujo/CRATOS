@@ -388,6 +388,22 @@
       console.debug("CRATOS/RENAJUD: sem estado ativo — ignorando.");
       return;
     }
+    if (CratosFaixa.foraDoAr()) {
+      /* 1.99.2.3 — RENAJUD fora do ar: para na hora, marca erro e avisa o painel
+         (é ATO; a fila não segue achando que foi feito). Nunca vira certidão. */
+      const msg = CratosFaixa.fraseForaDoAr("RENAJUD");
+      CratosFaixa.parar("renajud", msg);
+      try { await Store.set("renajud_estado", Object.assign({}, est, { fase: "erro", erro: msg })); } catch (e) {}
+      if (est.numProcesso) {
+        try {
+          await Store.set("orq_conv_feito", {
+            convenio: "RENAJUD", numProcesso: est.numProcesso, operacao: est.operacao || null,
+            ok: false, motivo: msg, em: Date.now(),
+          });
+        } catch (e) {}
+      }
+      return;
+    }
     iniciarFluxo(est).catch((e) => console.error("CRATOS/RENAJUD:", e.message));
   }).catch((e) => console.warn("CRATOS/RENAJUD: erro ao ler estado:", e.message));
 
