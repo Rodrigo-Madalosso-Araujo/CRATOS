@@ -2,10 +2,10 @@
 
 A **1.10.1** corrige dois defeitos achados no uso real em 01/12/2026. Ela parte da **1.10.0** enviada à STI (commit `cd4ccfc`) e não traz convênio, funcionalidade, permissão ou endereço novo. A revisão pode se limitar ao diff abaixo.
 
-- **Pacote para assinatura:** `cratos-1.10.1.xpi` (não assinado), SHA-256 do pacote não assinado <span style="background:#fff3b0;padding:0 4px">[preencher após a assinatura pela Mozilla]</span>.
+- **Pacote assinado pela Mozilla (AMO, distribuição não listada):** `cratos-1.10.1.xpi`, SHA-256 `a518cbb752d49a4f3b7dfb4bccf7d55447108d04349e24bbb24f717ea9ede451`. O conteúdo confere arquivo por arquivo com o `src/` do commit. A única diferença é a pasta `META-INF/` da assinatura, além do `manifest.json` reformatado pela própria Mozilla, com o mesmo conteúdo JSON.
 - **Diff do código distribuído (`src/`):** 5 arquivos, +98 / −15 linhas. Arquivo `diff-1.10.0-1.10.1-src.patch`, junto desta nota. Dois desses arquivos mudam só o número da versão: `manifest.json` e o carimbo do manual.
 - **Testes:** 63 suítes / 1730 asserções, todas verdes (eram 62 / 1717). A suíte nova `teste-1-10-1.js` (13 asserções) **reprova a 1.10.0** (`CRATOS_SRC=<src da 1.10.0>`: 10 das 11 asserções executadas falham).
-- **Scanners:** `addons-linter` 0 erros / 0 avisos / 0 notas; ESLint `no-unsanitized` sem achados.
+- **Scanners:** `addons-linter` 0 erros / 0 avisos / 0 notas (no `src/` e no `.xpi` assinado); ESLint `no-unsanitized` sem achados.
 - **Permissões, hosts e CSP:** iguais aos da 1.10.0.
 
 ## 1. Relatório do SAB "não obtido" (lote "Coletar respostas SAB" e "Coletar SAB" do processo)
