@@ -307,8 +307,71 @@ async function axe(a, rotulo) {
     checar(/relatório da ordem \$\{p\} não obtido\$\{r\.motivos/.test(pn) && /console\.warn\(`CRATOS\/SAB: relatório da ordem/.test(pn),
       "⛔ o motivo aparece na linha do lote e vai ao console da aba");
     const st = ler("comum", "storage.js");
-    checar(/arrayBuffer\(\) da página falhou/.test(st) && /cópia dos bytes da página falhou/.test(st),
-      "a leitura binária pela página diz qual dos dois passos falhou e por qual caminho");
+    checar(/texto pela página/.test(st) && /cópia byte a byte/.test(st) && /\[\$\{via\}\]/.test(st),
+      "a leitura binária pela página diz qual das vias falhou e por qual caminho");
+  }
+
+  /* ── 9. 1.99.2.2 — o binário da página atravessa como TEXTO (correção de 01/12) ──
+     Simula o Firefox depois da atualização: o ArrayBuffer que vem da página não pode
+     ser copiado ("Permission denied to access property constructor"). A página entrega
+     o conteúdo como Blob, e o FileReader DA PÁGINA o transforma em data URL (texto). */
+  {
+    let JSDOM = null;
+    try { ({ JSDOM } = require("jsdom")); } catch (e) { JSDOM = null; }
+    const pagina = JSDOM ? new JSDOM("<!doctype html><p>pje</p>", { url: "https://pje.trt18.jus.br/" }).window : null;
+    const PDF = "%PDF-1.4\n" + "x".repeat(70000) + "\n%%EOF";          // maior que um pedaço de 32 KB
+    const barrado = () => new Proxy({}, { get() { throw new Error('Permission denied to access property "constructor"'); } });
+    const montar = (comFileReader) => {
+      const W = {
+        fetch: async () => ({
+          ok: true, status: 200, statusText: "OK",
+          arrayBuffer: async () => barrado(),
+          blob: async () => {
+            const bl = new pagina.Blob([PDF], { type: "application/pdf" });
+            bl.arrayBuffer = async () => barrado();          // a reserva também é barrada aqui
+            return bl;
+          },
+          text: async () => "",
+        }),
+      };
+      if (comFileReader) W.FileReader = pagina.FileReader;
+      const ctx = {
+        console: { log() {}, warn() {}, info() {}, debug() {}, error() {} },
+        setTimeout, clearTimeout, atob: (s) => Buffer.from(s, "base64").toString("binary"),
+        location: { protocol: "https:", origin: "https://pje.trt18.jus.br" },
+        window: { wrappedJSObject: W },
+        document: { cookie: "" },
+        browser: { storage: { local: { get: async () => ({}), set: async () => {}, remove: async () => {} }, onChanged: { addListener() {} } }, runtime: { sendMessage: async () => ({}), onMessage: { addListener() {} } } },
+      };
+      ctx.globalThis = ctx;
+      vm.createContext(ctx);
+      vm.runInContext(ler("comum", "storage.js"), ctx);
+      return ctx;
+    };
+    if (!pagina) checar(false, "jsdom instalado no ambiente de teste (FileReader da página)");
+    else {
+      let ok = false, det = "";
+      try {
+        const ctx = montar(true);
+        const r = await ctx.CratosPje.fetchPagina("https://pje.trt18.jus.br/sab-api/api/ordens/1/relatorio-detalhamento-sisbajud", { headers: {} });
+        const ab = await r.arrayBuffer();
+        const u8 = new Uint8Array(ab);
+        const txt = Buffer.from(u8).toString("binary");
+        ok = u8.length === PDF.length && txt.startsWith("%PDF-1.4") && txt.endsWith("%%EOF");
+        det = `${u8.length} bytes`;
+      } catch (e) { det = String(e.message || e); }
+      checar(ok, `⛔ com a cópia barrada pelo Firefox, o PDF atravessa como texto, inteiro (${det})`);
+
+      let msg = "";
+      try {
+        const ctx = montar(false);
+        const r = await ctx.CratosPje.fetchPagina("https://pje.trt18.jus.br/x", { headers: {} });
+        await r.arrayBuffer();
+        msg = "(sem erro)";
+      } catch (e) { msg = String(e.message || e); }
+      checar(/não consegui trazer o binário da página/.test(msg) && /texto pela página/.test(msg) && /cópia byte a byte/.test(msg) && /Permission denied/.test(msg),
+        "⛔ se as duas vias falharem, a mensagem diz o motivo de cada uma (nunca vira \"nada\")");
+    }
   }
 
   console.log(`\n=== ${NOME} ===`);

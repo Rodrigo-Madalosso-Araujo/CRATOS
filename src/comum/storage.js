@@ -294,13 +294,50 @@ if (!globalThis.CratosPje) {
       text: async () => String(await r.text()),
       json: async () => JSON.parse(String(await r.text())),
       arrayBuffer: async () => {
-        /* 1.99.2.1 (diagnóstico): a leitura binária pela página é a suspeita do
-           relatório do SAB "não obtido". O erro diz o caminho usado. */
-        let ab;
-        try { ab = await r.arrayBuffer(); }
-        catch (e) { throw new Error(`[${via}] arrayBuffer() da página falhou — ${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`); }
-        try { return new Uint8Array(ab).slice().buffer; }
-        catch (e) { throw new Error(`[${via}] cópia dos bytes da página falhou — ${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`); }
+        /* 1.99.2.2 — LEITURA BINÁRIA PELA PÁGINA (teste ao vivo, 01/12).
+           Depois de uma atualização do Firefox (30/11–01/12), copiar para a extensão os
+           bytes de um ArrayBuffer criado na página passou a ser barrado ("Permission
+           denied to access property constructor"): o relatório do SAB, que é PDF, saía
+           "não obtido", com o SAB respondendo 200. Funcionava até a véspera, na 1.9.9 e
+           na 1.99.2. Correção: o PDF vira TEXTO DENTRO DA PÁGINA (FileReader da página,
+           data URL em base64) e só o texto atravessa — o mesmo princípio que já faz o JSON
+           funcionar desde a 1.9.7. Provado no console da aba do PJe pelo Rodrigo (01/12):
+           200, application/pdf, 47438 bytes, começa com %PDF-1.
+           Reserva: cópia byte a byte, sem slice/set/constructor (que é o que o Firefox
+           barrou). Se as duas falharem, a mensagem diz o motivo de cada uma. O corpo da
+           resposta só pode ser lido uma vez: lê como Blob e as duas vias usam o mesmo. */
+        const erroDe = (e) => `${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`;
+        const falhas = [];
+        let blob = null;
+        try { blob = await r.blob(); }
+        catch (e) { throw new Error(`[${via}] a página não entregou o conteúdo — ${erroDe(e)}`); }
+        try {
+          const FR = alvo && alvo.FileReader;
+          if (typeof FR !== "function") throw new Error("a página não oferece FileReader");
+          const fr = new FR();
+          fr.readAsDataURL(blob);
+          /* Sem onload: uma função da extensão chamada pela página seria barrada também.
+             Pergunta o estado até terminar (no máximo 30 s). */
+          for (let k = 0; k < 600 && Number(fr.readyState) !== 2; k++) await new Promise((res) => setTimeout(res, 50));
+          if (Number(fr.readyState) !== 2) throw new Error("o FileReader da página não terminou em 30 s");
+          if (fr.error) throw new Error(String((fr.error && fr.error.name) || fr.error));
+          const url = String(fr.result || "");
+          const virgula = url.indexOf(",");
+          if (virgula < 0) throw new Error("o FileReader da página não devolveu um data URL");
+          const bin = atob(url.slice(virgula + 1));
+          const out = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) out[k] = bin.charCodeAt(k);
+          return out.buffer;
+        } catch (e) { falhas.push(`texto pela página: ${erroDe(e)}`); }
+        try {
+          const ab = await blob.arrayBuffer();
+          const v = new Uint8Array(ab);
+          const n = Number(v.length);
+          const out = new Uint8Array(n);
+          for (let k = 0; k < n; k++) out[k] = Number(v[k]);
+          return out.buffer;
+        } catch (e) { falhas.push(`cópia byte a byte: ${erroDe(e)}`); }
+        throw new Error(`[${via}] não consegui trazer o binário da página — ${falhas.join(" | ")}`);
       },
     };
   };
