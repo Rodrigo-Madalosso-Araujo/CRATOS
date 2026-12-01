@@ -795,6 +795,7 @@
         pdfs.push({ protocolo: l.protocolo, base64 });
       } catch (e) {
         anexos[l.protocolo] = { falhou: true, motivo: String(e.message || e) };
+        console.warn(`CRATOS/SAB: relatório da ordem ${l.protocolo} não obtido — ${String(e.message || e)}`);
       }
     }
     const resumo = {
@@ -803,6 +804,7 @@
       ja: Object.keys(anexos).filter((p) => anexos[p].ja),
       conferir: Object.keys(anexos).filter((p) => anexos[p].possivel),
       falharam: Object.keys(anexos).filter((p) => anexos[p].falhou),
+      motivos: Object.fromEntries(Object.keys(anexos).filter((p) => anexos[p].falhou).map((p) => [p, anexos[p].motivo || ""])),
       arquivos: 0,
     };
     const rot = { grupo: op.grupo, rotuloGrupo: op.rotuloGrupo };
@@ -823,7 +825,11 @@
         numProcesso: numero, operacao: op.operacao, detalhe: "detalhamento",
       }, rot));
       if (r && r.ok) resumo.arquivos++;
-      else { resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1); resumo.falharam.push(p.protocolo); }
+      else {
+        resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1);
+        resumo.falharam.push(p.protocolo);
+        resumo.motivos[p.protocolo] = `o fundo não registrou o PDF (${(r && r.erro) || "sem resposta"})`;
+      }
     }
     return resumo;
   }
@@ -847,7 +853,10 @@
     partes.push(`${r.anexados.length} relatório(s) de transferência novo(s)`);
     if (r.ja.length) partes.push(`${r.ja.length} já nos autos`);
     if (r.conferir.length) partes.push(`${r.conferir.length} a conferir (possível duplicidade)`);
-    if (r.falharam.length) partes.push(`${r.falharam.length} não obtido(s): colete de novo`);
+    if (r.falharam.length) {
+      const m = r.motivos ? Object.values(r.motivos).filter(Boolean)[0] : "";
+      partes.push(`${r.falharam.length} não obtido(s): colete de novo${m ? ` (motivo: ${m})` : ""}`);
+    }
     return partes.join("; ");
   }
 
@@ -1099,7 +1108,7 @@
           linha.obtidos.push(...r.anexados);     // 1.9.6: "juntado" só depois que a minuta existir
           linha.ja.push(...r.ja.filter((p) => protocolos.includes(p)));
           linha.conferir.push(...r.conferir);
-          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido`));
+          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido${r.motivos && r.motivos[p] ? ": " + r.motivos[p] : ""}`));
           if (r.realizada) linha.alertas.push(`determinação nº ${idDet}: obrigação realizada (remanescente R$ 0,00) — verificar garantia do juízo`);
         }
         /* Só a certidão, sem relatório novo, não vale uma minuta no lote. */
@@ -1177,6 +1186,23 @@
     });
   }
 
+  /* 1.10.1 — a aba de anexar abre pelo window.open DA PÁGINA do PJe, como o próprio
+     PJe faz. Aberta pela extensão com `noopener`, a aba nascia sem vínculo
+     (window.opener nulo): depois da assinatura o PJe não conseguia avisar a aba do
+     processo nem se fechar, e sobrava uma aba de anexar em branco com a tela do
+     processo desatualizada (teste ao vivo de 01/12). Sem a página (teste, contexto
+     sem Xray), cai no window.open comum — sem `noopener`. */
+  function abrirNaPagina(url, alvo) {
+    try {
+      const pg = window.wrappedJSObject;
+      if (pg && typeof pg.open === "function") {
+        const w = pg.open(String(url), String(alvo || "_blank"));
+        if (w) return w;
+      }
+    } catch (e) { /* segue para o window.open comum */ }
+    try { return window.open(url, alvo || "_blank") || null; } catch (e) { return null; }
+  }
+
   /* 1.9.8 (Rodrigo, 23/11): no relatório do lote, o número do processo é LINK para o
      processo no PJe deste tribunal (detalhe), aberto em outra aba. Sem o id do PJe, fica
      só o número, como antes. O id vem do próprio PJe (só dígitos), nunca de texto livre. */
@@ -1234,7 +1260,7 @@
       const f = fila[i];
       pular = false;
       const url = `${location.origin}/pjekz/processo/${f.idPJe}/documento/anexar`;
-      const abrir = () => { try { return window.open(url, "cratos-assinatura") || null; } catch (e) { return null; } };
+      const abrir = () => abrirNaPagina(url, "cratos-assinatura");
       const jaAssinou = async () => {
         try {
           const t = await cli.timeline(f.idPJe);
@@ -2662,9 +2688,9 @@
       const b = corpo.querySelector("#cx-abrir-anexar");
       if (b) b.onclick = () => {
         /* Nova aba: assim o processo em que você está (a fila, o painel) NÃO se
-           perde ao ir conferir/assinar a certidão. `noopener` por higiene. */
-        window.open(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`,
-          "_blank", "noopener");
+           perde ao ir conferir/assinar a certidão. 1.10.1: aberta pela página,
+           com vínculo — sem `noopener` (ver abrirNaPagina). */
+        abrirNaPagina(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`, "_blank");
       };
     } catch (e) {
       dizer(html`<span class="cx-erro">${String(e.message || e)}</span>`);
@@ -2846,7 +2872,7 @@
      REAIS da juntada para o harness — testar uma cópia é testar a cópia. */
   window.__cratosJuntada = { juntarCertidao, anexarPdfs, filaTemInfojud, ID_INFOJUD,
     definirVisibilidadePartes, polosDaConfig, polosDaEscolha, escolherEstrutura, linkProcessoLote,
-    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida };
+    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida, abrirNaPagina };
 
   /* Gancho do ENCADEAMENTO: o harness monta uma fila, roda, e dispara os pulsos
      de conclusão via Store.set — exercitando o orquestrador REAL, não uma cópia. */

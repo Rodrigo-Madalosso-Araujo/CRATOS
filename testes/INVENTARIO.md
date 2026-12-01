@@ -18,7 +18,16 @@ método que travou todo bug real desta lista.
 
 ## Situação
 
-### As que RODAM hoje (27/11/2026 — 1.10.0: versão de homologação, parecer da STI de 27/11; ajustes de 30/11): 62 suítes, 1717 asserções
+### As que RODAM hoje (01/12/2026 — 1.10.1: hotfix sobre a 1.10.0 homologada): 63 suítes, 1730 asserções
+
+>>> 1.10.1 (01/12): hotfix.
+    · nova `teste-1-10-1.js` (13) — reprova a 1.10.0: com a cópia do ArrayBuffer da página barrada pelo Firefox
+      ("Permission denied to access property constructor"), o PDF do SAB atravessa inteiro como texto (data URL do
+      FileReader da página); se as duas vias falharem, a mensagem diz o motivo de cada uma; cada passo da leitura do
+      PDF diz o que quebrou e o motivo chega à linha do lote e ao console; a aba de anexar abre pelo window.open da
+      página, com vínculo, e nunca com `noopener`.
+
+(1.10.0, 27/11 — 62 suítes, 1717 asserções:)
 
 >>> 1.10.0 (27/11): quatro suítes novas (todas reprovam a 1.9.9) e onze ajustadas. As asserções novas das
     ajustadas reprovam a 1.9.9; `teste-config-io.js` e `teste-cnib.js` só tiveram o harness ajustado (chave

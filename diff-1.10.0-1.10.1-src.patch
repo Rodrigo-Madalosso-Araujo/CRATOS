@@ -1,0 +1,231 @@
+diff --git a/src/comum/sab-leitura.js b/src/comum/sab-leitura.js
+index 7767c57..6bbb224 100644
+--- a/src/comum/sab-leitura.js
++++ b/src/comum/sab-leitura.js
+@@ -464,9 +464,21 @@
+         const r = await f(`${base}${API}/ordens/${encodeURIComponent(idOrdem)}/relatorio-detalhamento-sisbajud`,
+           { headers: Object.assign(cabecalhos(), { Accept: "application/pdf" }), credentials: "include" });
+         if (!r.ok) throw new Error(`o SAB respondeu ${r.status} ao relatório da ordem`);
+-        const u8 = new Uint8Array(await r.arrayBuffer());
+-        if (u8.length < 5 || String.fromCharCode(...u8.subarray(0, 5)) !== "%PDF-") throw new Error("o SAB não devolveu um PDF");
+-        return bytesParaBase64(u8);
++        /* 1.10.1 (diagnóstico, teste ao vivo de 01/12): o SAB respondeu 200 e o
++           relatório saiu "não obtido" sem dizer por quê. Cada passo agora diz o que
++           quebrou — ler os bytes, reconhecer o PDF ou converter — para corrigir com
++           certeza. Nada de dado de parte: só nome e mensagem do erro, tamanho e o
++           começo do conteúdo (letras e números). */
++        const resumoErro = (e) => `${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 160)}`;
++        let u8;
++        try { u8 = new Uint8Array(await r.arrayBuffer()); }
++        catch (e) { throw new Error(`o SAB respondeu 200, mas não consegui ler os bytes do PDF (${resumoErro(e)})`); }
++        if (u8.length < 5 || String.fromCharCode(...u8.subarray(0, 5)) !== "%PDF-") {
++          const ini = String.fromCharCode(...u8.subarray(0, 24)).replace(/[^A-Za-z0-9%<>!\-_. ]/g, "·");
++          throw new Error(`o SAB não devolveu um PDF (${u8.length} bytes; começa com "${ini}")`);
++        }
++        try { return bytesParaBase64(u8); }
++        catch (e) { throw new Error(`não consegui converter o PDF (${u8.length} bytes) para juntar (${resumoErro(e)})`); }
+       },
+     };
+   }
+diff --git a/src/comum/storage.js b/src/comum/storage.js
+index 69b0051..91b1d1e 100644
+--- a/src/comum/storage.js
++++ b/src/comum/storage.js
+@@ -293,7 +293,52 @@ if (!globalThis.CratosPje) {
+       statusText: String(r.statusText || ""),
+       text: async () => String(await r.text()),
+       json: async () => JSON.parse(String(await r.text())),
+-      arrayBuffer: async () => new Uint8Array(await r.arrayBuffer()).slice().buffer,
++      arrayBuffer: async () => {
++        /* 1.10.1 — LEITURA BINÁRIA PELA PÁGINA (teste ao vivo, 01/12).
++           Depois de uma atualização do Firefox (30/11–01/12), copiar para a extensão os
++           bytes de um ArrayBuffer criado na página passou a ser barrado ("Permission
++           denied to access property constructor"): o relatório do SAB, que é PDF, saía
++           "não obtido", com o SAB respondendo 200. Funcionava até a véspera, na 1.9.9 e
++           na 1.10.0. Correção: o PDF vira TEXTO DENTRO DA PÁGINA (FileReader da página,
++           data URL em base64) e só o texto atravessa — o mesmo princípio que já faz o JSON
++           funcionar desde a 1.9.7. Provado no console da aba do PJe pelo Rodrigo (01/12):
++           200, application/pdf, 47438 bytes, começa com %PDF-1.
++           Reserva: cópia byte a byte, sem slice/set/constructor (que é o que o Firefox
++           barrou). Se as duas falharem, a mensagem diz o motivo de cada uma. O corpo da
++           resposta só pode ser lido uma vez: lê como Blob e as duas vias usam o mesmo. */
++        const erroDe = (e) => `${(e && e.name) || "Erro"}: ${String((e && e.message) || e).slice(0, 120)}`;
++        const falhas = [];
++        let blob = null;
++        try { blob = await r.blob(); }
++        catch (e) { throw new Error(`[${via}] a página não entregou o conteúdo — ${erroDe(e)}`); }
++        try {
++          const FR = alvo && alvo.FileReader;
++          if (typeof FR !== "function") throw new Error("a página não oferece FileReader");
++          const fr = new FR();
++          fr.readAsDataURL(blob);
++          /* Sem onload: uma função da extensão chamada pela página seria barrada também.
++             Pergunta o estado até terminar (no máximo 30 s). */
++          for (let k = 0; k < 600 && Number(fr.readyState) !== 2; k++) await new Promise((res) => setTimeout(res, 50));
++          if (Number(fr.readyState) !== 2) throw new Error("o FileReader da página não terminou em 30 s");
++          if (fr.error) throw new Error(String((fr.error && fr.error.name) || fr.error));
++          const url = String(fr.result || "");
++          const virgula = url.indexOf(",");
++          if (virgula < 0) throw new Error("o FileReader da página não devolveu um data URL");
++          const bin = atob(url.slice(virgula + 1));
++          const out = new Uint8Array(bin.length);
++          for (let k = 0; k < bin.length; k++) out[k] = bin.charCodeAt(k);
++          return out.buffer;
++        } catch (e) { falhas.push(`texto pela página: ${erroDe(e)}`); }
++        try {
++          const ab = await blob.arrayBuffer();
++          const v = new Uint8Array(ab);
++          const n = Number(v.length);
++          const out = new Uint8Array(n);
++          for (let k = 0; k < n; k++) out[k] = Number(v[k]);
++          return out.buffer;
++        } catch (e) { falhas.push(`cópia byte a byte: ${erroDe(e)}`); }
++        throw new Error(`[${via}] não consegui trazer o binário da página — ${falhas.join(" | ")}`);
++      },
+     };
+   };
+   globalThis.CratosPje = Object.freeze({ xsrfDaPagina, cabecalhosLeitura, fetchPagina });
+diff --git a/src/conteudo/painel.js b/src/conteudo/painel.js
+index a4825dc..af88c7d 100644
+--- a/src/conteudo/painel.js
++++ b/src/conteudo/painel.js
+@@ -795,6 +795,7 @@
+         pdfs.push({ protocolo: l.protocolo, base64 });
+       } catch (e) {
+         anexos[l.protocolo] = { falhou: true, motivo: String(e.message || e) };
++        console.warn(`CRATOS/SAB: relatório da ordem ${l.protocolo} não obtido — ${String(e.message || e)}`);
+       }
+     }
+     const resumo = {
+@@ -803,6 +804,7 @@
+       ja: Object.keys(anexos).filter((p) => anexos[p].ja),
+       conferir: Object.keys(anexos).filter((p) => anexos[p].possivel),
+       falharam: Object.keys(anexos).filter((p) => anexos[p].falhou),
++      motivos: Object.fromEntries(Object.keys(anexos).filter((p) => anexos[p].falhou).map((p) => [p, anexos[p].motivo || ""])),
+       arquivos: 0,
+     };
+     const rot = { grupo: op.grupo, rotuloGrupo: op.rotuloGrupo };
+@@ -823,7 +825,11 @@
+         numProcesso: numero, operacao: op.operacao, detalhe: "detalhamento",
+       }, rot));
+       if (r && r.ok) resumo.arquivos++;
+-      else { resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1); resumo.falharam.push(p.protocolo); }
++      else {
++        resumo.anexados.splice(resumo.anexados.indexOf(p.protocolo), 1);
++        resumo.falharam.push(p.protocolo);
++        resumo.motivos[p.protocolo] = `o fundo não registrou o PDF (${(r && r.erro) || "sem resposta"})`;
++      }
+     }
+     return resumo;
+   }
+@@ -847,7 +853,10 @@
+     partes.push(`${r.anexados.length} relatório(s) de transferência novo(s)`);
+     if (r.ja.length) partes.push(`${r.ja.length} já nos autos`);
+     if (r.conferir.length) partes.push(`${r.conferir.length} a conferir (possível duplicidade)`);
+-    if (r.falharam.length) partes.push(`${r.falharam.length} não obtido(s): colete de novo`);
++    if (r.falharam.length) {
++      const m = r.motivos ? Object.values(r.motivos).filter(Boolean)[0] : "";
++      partes.push(`${r.falharam.length} não obtido(s): colete de novo${m ? ` (motivo: ${m})` : ""}`);
++    }
+     return partes.join("; ");
+   }
+ 
+@@ -1099,7 +1108,7 @@
+           linha.obtidos.push(...r.anexados);     // 1.9.6: "juntado" só depois que a minuta existir
+           linha.ja.push(...r.ja.filter((p) => protocolos.includes(p)));
+           linha.conferir.push(...r.conferir);
+-          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido`));
++          linha.falhas.push(...r.falharam.map((p) => `relatório da ordem ${p} não obtido${r.motivos && r.motivos[p] ? ": " + r.motivos[p] : ""}`));
+           if (r.realizada) linha.alertas.push(`determinação nº ${idDet}: obrigação realizada (remanescente R$ 0,00) — verificar garantia do juízo`);
+         }
+         /* Só a certidão, sem relatório novo, não vale uma minuta no lote. */
+@@ -1177,6 +1186,23 @@
+     });
+   }
+ 
++  /* 1.10.1 — a aba de anexar abre pelo window.open DA PÁGINA do PJe, como o próprio
++     PJe faz. Aberta pela extensão com `noopener`, a aba nascia sem vínculo
++     (window.opener nulo): depois da assinatura o PJe não conseguia avisar a aba do
++     processo nem se fechar, e sobrava uma aba de anexar em branco com a tela do
++     processo desatualizada (teste ao vivo de 01/12). Sem a página (teste, contexto
++     sem Xray), cai no window.open comum — sem `noopener`. */
++  function abrirNaPagina(url, alvo) {
++    try {
++      const pg = window.wrappedJSObject;
++      if (pg && typeof pg.open === "function") {
++        const w = pg.open(String(url), String(alvo || "_blank"));
++        if (w) return w;
++      }
++    } catch (e) { /* segue para o window.open comum */ }
++    try { return window.open(url, alvo || "_blank") || null; } catch (e) { return null; }
++  }
++
+   /* 1.9.8 (Rodrigo, 23/11): no relatório do lote, o número do processo é LINK para o
+      processo no PJe deste tribunal (detalhe), aberto em outra aba. Sem o id do PJe, fica
+      só o número, como antes. O id vem do próprio PJe (só dígitos), nunca de texto livre. */
+@@ -1234,7 +1260,7 @@
+       const f = fila[i];
+       pular = false;
+       const url = `${location.origin}/pjekz/processo/${f.idPJe}/documento/anexar`;
+-      const abrir = () => { try { return window.open(url, "cratos-assinatura") || null; } catch (e) { return null; } };
++      const abrir = () => abrirNaPagina(url, "cratos-assinatura");
+       const jaAssinou = async () => {
+         try {
+           const t = await cli.timeline(f.idPJe);
+@@ -2662,9 +2688,9 @@
+       const b = corpo.querySelector("#cx-abrir-anexar");
+       if (b) b.onclick = () => {
+         /* Nova aba: assim o processo em que você está (a fila, o painel) NÃO se
+-           perde ao ir conferir/assinar a certidão. `noopener` por higiene. */
+-        window.open(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`,
+-          "_blank", "noopener");
++           perde ao ir conferir/assinar a certidão. 1.10.1: aberta pela página,
++           com vínculo — sem `noopener` (ver abrirNaPagina). */
++        abrirNaPagina(`${location.origin}/pjekz/processo/${idProcesso}/documento/anexar`, "_blank");
+       };
+     } catch (e) {
+       dizer(html`<span class="cx-erro">${String(e.message || e)}</span>`);
+@@ -2846,7 +2872,7 @@
+      REAIS da juntada para o harness — testar uma cópia é testar a cópia. */
+   window.__cratosJuntada = { juntarCertidao, anexarPdfs, filaTemInfojud, ID_INFOJUD,
+     definirVisibilidadePartes, polosDaConfig, polosDaEscolha, escolherEstrutura, linkProcessoLote,
+-    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida };
++    resumoDaJuntada, acaoJuntar, confirmarLoteSab, assinaturaAssistida, abrirNaPagina };
+ 
+   /* Gancho do ENCADEAMENTO: o harness monta uma fila, roda, e dispara os pulsos
+      de conclusão via Store.set — exercitando o orquestrador REAL, não uma cópia. */
+diff --git a/src/manifest.json b/src/manifest.json
+index 03ea448..482d560 100644
+--- a/src/manifest.json
++++ b/src/manifest.json
+@@ -1,7 +1,7 @@
+ {
+   "manifest_version": 2,
+   "name": "CRATOS",
+-  "version": "1.10.0",
++  "version": "1.10.1",
+   "description": "Captura dados do processo no PJe e automatiza parcialmente a execução de convênios (consultas e registro) para o processo em tela. Quem confirma, assina e envia é sempre você.",
+   "browser_specific_settings": {
+     "gecko": {
+diff --git a/src/manual/manual.html b/src/manual/manual.html
+index 13b8d34..3664b2e 100644
+--- a/src/manual/manual.html
++++ b/src/manual/manual.html
+@@ -76,7 +76,7 @@ figcaption { color:#8a8a8a; font-size:13px; margin-top:6px; }
+ <header class="topo"><div class="topo-in">
+ <p class="marca">CRA<span>TOS</span></p>
+ <p class="sub">Manual do Usuário — execução unificada de convênios a partir do processo no PJe</p>
+-<div class="versao">Versão 1.10.0 · novembro de 2026 · Tribunal Regional do Trabalho da 18ª Região</div>
++<div class="versao">Versão 1.10.1 · dezembro de 2026 · Tribunal Regional do Trabalho da 18ª Região</div>
+ </div></header>
+ <div class="grade">
+ <nav class="sumario" aria-label="Sumário"><div class="sum-tit">Sumário</div><ul><li class="n1"><a href="#o-que-e">1. O que é o CRATOS</a></li><li class="n1"><a href="#regra-de-ouro">2. A regra de ouro</a></li><li class="n1"><a href="#instalacao">3. Instalação</a></li><li class="n1"><a href="#primeiros-passos">4. Primeiros passos</a></li><li class="n1"><a href="#dia-a-dia">5. Usando no dia a dia</a></li><li class="n1"><a href="#preferencias">6. As configurações (Preferências)</a></li><li class="n2"><a href="#cfg-convenios">Convênios em uso</a></li><li class="n2"><a href="#cfg-infojud">INFOJUD (e-CAC / Receita)</a></li><li class="n2"><a href="#cfg-sab">SAB (bloqueio / SISBAJUD)</a></li><li class="n2"><a href="#cfg-renajud">RENAJUD</a></li><li class="n2"><a href="#cfg-cnib">CNIB (indisponibilidade)</a></li><li class="n2"><a href="#cfg-censec">CENSEC (Escrituras e Procurações)</a></li><li class="n2"><a href="#cfg-serasajud">SerasaJUD (negativação)</a></li><li class="n2"><a href="#cfg-ccs">CCS (Banco Central)</a></li><li class="n2"><a href="#cfg-sniper">SNIPER (investigação patrimonial)</a></li><li class="n2"><a href="#cfg-prevjud">PREVJUD (Dossiê Previdenciário)</a></li><li class="n2"><a href="#cfg-juntada">Juntada da certidão</a></li><li class="n2"><a href="#cfg-novidades">Novidades da versão e Sobre</a></li><li class="n2"><a href="#cfg-diagnostico">Diagnóstico</a></li><li class="n1"><a href="#observacoes">7. Observações importantes</a></li><li class="n1"><a href="#faq">8. Perguntas frequentes</a></li><li class="n1"><a href="#contato">Contato</a></li></ul></nav>
+@@ -211,7 +211,7 @@ figcaption { color:#8a8a8a; font-size:13px; margin-top:6px; }
+ <div class="faq"><h4>Instalei e o botão do CRATOS não aparece.</h4><p>Abra um processo no PJe, na tela de detalhes — o botão flutuante do CRATOS aparece nesse contexto. Se mesmo assim não surgir, confirme em Extensões e temas se a extensão está ativada.</p></div><div class="faq"><h4>O Firefox não deixa instalar o arquivo.</h4><p>Use o arquivo .xpi assinado que você recebeu. O Firefox recusa pacotes sem assinatura.</p></div><div class="faq"><h4>Um convênio não avançou sozinho.</h4><p>Alguns exigem uma ação sua (login, confirmação, assinatura). Conclua no sistema e clique em &quot;Concluí — próximo&quot;, ou use &quot;Pular&quot; para seguir e voltar depois.</p></div><div class="faq"><h4>A resposta do INFOJUD não veio.</h4><p>É normal: o INFOJUD responde depois, na caixa postal. Tente de novo mais tarde pelo botão &quot;Coletar INFOJUD (resultados na caixa postal)&quot;.</p></div><div class="faq"><h4>O CCS ou o PREVJUD não respondeu na hora.</h4><p>Também é normal. Use &quot;Coletar CCS&quot; no dia seguinte, ou &quot;Coletar PREVJUD&quot; mais tarde (veja 5.7).</p></div><div class="faq"><h4>O CCS voltou em branco.</h4><p>Pode ser instabilidade do Banco Central ou um cookie de sessão antiga. Abra o CCS à mão (www3.bcb.gov.br/ccs): se vier em branco também, é o Banco Central — tente mais tarde. Se abrir normal, limpe os cookies do site (cadeado da barra de endereço → &quot;Limpar cookies e dados do site&quot;) e mande o CCS de novo pelo CRATOS. Nesse caso nada é certificado.</p></div><div class="faq"><h4>Fechei a aba do processo e a juntada não oferece mais as certidões.</h4><p>Ao fechar a aba, o CRATOS apaga os dados daquele processo. Os arquivos continuam na sua pasta de downloads: anexe à mão ou refaça o convênio (veja 5.10).</p></div><div class="faq"><h4>O sistema do convênio estava fora do ar.</h4><p>Use &quot;Verificar disponibilidade do convênio&quot; no painel. Se a indisponibilidade se confirmar, você pode gerar a certidão (veja 5.8).</p></div><div class="faq"><h4>Como recebo as versões novas?</h4><p>Pela STI do TRT18, que homologa e distribui cada versão. Nesta versão não há atualização automática. Depois de cada atualização, o painel mostra o que mudou.</p></div><div class="faq"><h4>A certidão da juntada saiu com um documento a menos.</h4><p>Atualize para a versão mais recente do CRATOS. Se persistir, gere o relatório do problema, se houver faixa vermelha, e avise o responsável (veja o Contato).</p></div><div class="faq"><h4>Posso confiar que ele não vai enviar/assinar por engano?</h4><p>Sim. Por decisão de projeto, o CRATOS nunca clica em Confirmar ou Assinar, e para antes do ato. O envio das consultas do INFOJUD e do SNIPER só é automático se você ligar essa opção nas Preferências.</p></div>
+ <h2 id="contato">Contato</h2>
+ <p>Dúvidas, sugestões e relatórios de problema: <b>Rodrigo Madalosso Araujo — SGJ · ramal 5863 · rodrigo.araujo@trt18.jus.br</b>.</p>
+-<p class="rodape">CRATOS 1.10.0 · Rodrigo Madalosso Araujo — SGJ · ramal 5863 · rodrigo.araujo@trt18.jus.br</p>
++<p class="rodape">CRATOS 1.10.1 · Rodrigo Madalosso Araujo — SGJ · ramal 5863 · rodrigo.araujo@trt18.jus.br</p>
+ </main>
+ </div>
+ </body>
